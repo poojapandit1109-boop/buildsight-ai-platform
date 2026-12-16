@@ -11,7 +11,7 @@ logger = get_logger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the BuildSight FastAPI application."""
 
-    resolved_settings = settings or get_settings()
+    resolved_settings = settings if settings is not None else get_settings()
 
     configure_logging(resolved_settings)
 
@@ -28,8 +28,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = resolved_settings
 
     from buildsight.api.routes.health import router as health_router
+    from buildsight.api.routes.tasks import router as tasks_router
 
     application.include_router(health_router)
+    application.include_router(tasks_router)
 
     logger.info(
         "BuildSight API application initialized",
