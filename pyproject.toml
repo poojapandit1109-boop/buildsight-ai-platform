@@ -8,7 +8,10 @@ version = "0.1.0"
 description = "Agentic pre-construction, digital twin and quantity estimation platform"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "pydantic-settings>=2.7,<3.0",
+    "python-dotenv>=1.0,<2.0",
+]
 
 [project.optional-dependencies]
 dev = [
