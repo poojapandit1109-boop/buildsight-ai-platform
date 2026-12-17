@@ -35,3 +35,7 @@ cpp/build/
 *.exe
 *.lib
 *.pyd
+
+# Uploaded drawings may contain confidential project information
+data/uploads/*
+!data/uploads/.gitkeep
