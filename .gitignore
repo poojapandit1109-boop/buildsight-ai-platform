@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -39,3 +39,5 @@ cpp/build/
 # Uploaded drawings may contain confidential project information
 data/uploads/*
 !data/uploads/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
