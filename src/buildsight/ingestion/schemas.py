@@ -22,3 +22,28 @@ class DrawingInspectionResponse(BaseModel):
     color_mode: str | None = None
 
     metadata: dict[str, str] = Field(default_factory=dict)
+
+
+class DrawingPageText(BaseModel):
+    """Extracted text from an individual PDF page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1)
+    text: str = Field(max_length=20_000)
+    character_count: int = Field(ge=0)
+    is_empty: bool
+    truncated: bool = False
+
+
+class DrawingTextExtractionResponse(BaseModel):
+    """Bounded native text extraction results for a drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: UUID
+    filename: str
+    page_count: int = Field(ge=1, le=20)
+    pages: list[DrawingPageText] = Field(max_length=20)
+    total_characters: int = Field(ge=0, le=200_000)
+    truncated: bool = False
