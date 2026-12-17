@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from buildsight.api.middleware import request_context_middleware
     from buildsight.api.routes.drawings import router as drawings_router
     from buildsight.api.routes.health import router as health_router
+    from buildsight.api.routes.inspection import router as inspection_router
     from buildsight.api.routes.tasks import router as tasks_router
 
     application.add_exception_handler(
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(tasks_router)
     application.include_router(drawings_router)
+    application.include_router(inspection_router)
 
     logger.info(
         "BuildSight API application initialized",
