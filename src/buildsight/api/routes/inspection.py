@@ -7,12 +7,17 @@ from buildsight.ingestion.drawing_inspector import (
     DrawingNotFoundError,
     inspect_drawing,
 )
+from buildsight.ingestion.drawing_ocr import (
+    DrawingOCRError,
+    extract_drawing_ocr,
+)
 from buildsight.ingestion.drawing_text_extractor import (
     DrawingTextExtractionError,
     extract_drawing_text,
 )
 from buildsight.ingestion.schemas import (
     DrawingInspectionResponse,
+    DrawingOCRResponse,
     DrawingTextExtractionResponse,
 )
 
@@ -65,6 +70,32 @@ def extract_uploaded_drawing_text(
         ) from exc
 
     except DrawingTextExtractionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get(
+    "/{file_id}/ocr",
+    response_model=DrawingOCRResponse,
+    summary="Extract text using local OCR from an uploaded drawing",
+)
+def extract_uploaded_drawing_ocr(
+    file_id: UUID,
+) -> DrawingOCRResponse:
+    """Extract bounded OCR text from a scanned PDF, PNG, or JPEG drawing."""
+
+    try:
+        return extract_drawing_ocr(file_id)
+
+    except DrawingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except (DrawingInspectionError, DrawingOCRError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),

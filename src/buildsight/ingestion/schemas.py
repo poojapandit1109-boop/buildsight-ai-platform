@@ -47,3 +47,28 @@ class DrawingTextExtractionResponse(BaseModel):
     pages: list[DrawingPageText] = Field(max_length=20)
     total_characters: int = Field(ge=0, le=200_000)
     truncated: bool = False
+
+
+class DrawingOCRPage(BaseModel):
+    """OCR results from an individual drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1)
+    text: str = Field(max_length=20_000)
+    character_count: int = Field(ge=0, le=20_000)
+    is_empty: bool
+    truncated: bool = False
+
+
+class DrawingOCRResponse(BaseModel):
+    """Bounded OCR results for an uploaded architectural drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: UUID
+    filename: str
+    page_count: int = Field(ge=1, le=20)
+    pages: list[DrawingOCRPage] = Field(max_length=20)
+    total_characters: int = Field(ge=0, le=200_000)
+    truncated: bool = False
