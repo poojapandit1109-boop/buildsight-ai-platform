@@ -6,6 +6,10 @@ from buildsight.ingestion.drawing_dimension_extractor import (
     DrawingDimensionExtractionError,
     extract_drawing_dimensions,
 )
+from buildsight.ingestion.drawing_geometry_analyzer import (
+    DrawingGeometryAnalysisError,
+    analyze_drawing_geometry,
+)
 from buildsight.ingestion.drawing_geometry_extractor import (
     DrawingGeometryExtractionError,
     extract_drawing_geometry,
@@ -37,6 +41,7 @@ from buildsight.ingestion.drawing_text_extractor import (
 )
 from buildsight.ingestion.schemas import (
     DrawingDimensionExtractionResponse,
+    DrawingGeometryAnalysisResponse,
     DrawingGeometryExtractionRequest,
     DrawingGeometryExtractionResponse,
     DrawingInspectionResponse,
@@ -247,6 +252,26 @@ def extract_uploaded_drawing_geometry(
         return extract_drawing_geometry(request)
 
     except DrawingGeometryExtractionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/geometry/analyze",
+    response_model=DrawingGeometryAnalysisResponse,
+    summary="Calculate measurements and summary statistics for drawing geometry",
+)
+def analyze_uploaded_drawing_geometry(
+    request: DrawingGeometryExtractionRequest,
+) -> DrawingGeometryAnalysisResponse:
+    """Analyze explicit drawing geometry using drawing-coordinate units."""
+
+    try:
+        return analyze_drawing_geometry(request)
+
+    except DrawingGeometryAnalysisError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),

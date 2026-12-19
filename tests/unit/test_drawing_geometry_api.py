@@ -2,10 +2,14 @@ from fastapi.testclient import TestClient
 
 from buildsight.api.app import create_app
 from buildsight.api.routes import drawings, inspection
+from buildsight.ingestion.drawing_geometry_analyzer import (
+    DrawingGeometryAnalysisError,
+)
 from buildsight.ingestion.drawing_geometry_extractor import (
     DrawingGeometryExtractionError,
 )
 from buildsight.ingestion.schemas import (
+    DrawingGeometryAnalysisResponse,
     DrawingGeometryExtractionRequest,
     DrawingGeometryExtractionResponse,
 )
@@ -156,6 +160,132 @@ def test_geometry_api_maps_service_errors_to_422(
 
     response = client.post(
         "/drawings/geometry/extract",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "http_422"
+    assert response.json()["error"]["message"] == "Request failed"
+    assert response.json()["request_id"]
+
+
+def test_geometry_api_analyzes_line_and_rectangle(
+    tmp_path,
+    monkeypatch,
+):
+    """Return calculated measurements and aggregate geometry statistics."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/analyze",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 10,
+                    "y1": 20,
+                    "x2": 100,
+                    "y2": 20,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 20,
+                    "y1": 30,
+                    "x2": 200,
+                    "y2": 150,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["page_number"] == 1
+    assert data["geometry_count"] == 2
+    assert data["line_count"] == 1
+    assert data["rectangle_count"] == 1
+    assert data["total_line_length"] == 90
+    assert data["total_rectangle_area"] == 21600
+    assert data["total_rectangle_perimeter"] == 600
+    assert data["measurement_unit"] == "drawing_units"
+
+    assert data["geometries"][0] == {
+        "geometry_type": "line",
+        "length": 90,
+    }
+
+    assert data["geometries"][1] == {
+        "geometry_type": "rectangle",
+        "width": 180,
+        "height": 120,
+        "area": 21600,
+        "perimeter": 600,
+    }
+
+
+def test_geometry_api_analysis_rejects_zero_length_line(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject invalid geometry before analysis."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/analyze",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 10,
+                    "y1": 20,
+                    "x2": 10,
+                    "y2": 20,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_maps_analysis_service_errors_to_422(
+    tmp_path,
+    monkeypatch,
+):
+    """Map geometry analysis service failures to HTTP 422."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    def raise_analysis_error(
+        request: DrawingGeometryExtractionRequest,
+    ) -> DrawingGeometryAnalysisResponse:
+        raise DrawingGeometryAnalysisError("Geometry analysis failed.")
+
+    monkeypatch.setattr(
+        inspection,
+        "analyze_drawing_geometry",
+        raise_analysis_error,
+    )
+
+    response = client.post(
+        "/drawings/geometry/analyze",
         json={
             "page_number": 1,
             "geometries": [

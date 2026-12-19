@@ -220,3 +220,42 @@ class DrawingGeometryExtractionResponse(BaseModel):
     page_number: int = Field(ge=1, le=20)
     geometries: list[DrawingGeometryPrimitive] = Field(max_length=5000)
     geometry_count: int = Field(ge=0, le=5000)
+
+
+class DrawingGeometryLineAnalysis(BaseModel):
+    """Calculated length for a line geometry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    geometry_type: Literal["line"]
+    length: float = Field(ge=0, le=3_000_000)
+
+
+class DrawingGeometryRectangleAnalysis(BaseModel):
+    """Calculated dimensions and area for a rectangle geometry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    geometry_type: Literal["rectangle"]
+    width: float = Field(gt=0, le=2_000_000)
+    height: float = Field(gt=0, le=2_000_000)
+    area: float = Field(gt=0, le=4_000_000_000_000)
+    perimeter: float = Field(gt=0, le=8_000_000)
+
+
+class DrawingGeometryAnalysisResponse(BaseModel):
+    """Calculated geometry measurements and page-level summary."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=0, le=5000)
+    line_count: int = Field(ge=0, le=5000)
+    rectangle_count: int = Field(ge=0, le=5000)
+    total_line_length: float = Field(ge=0, le=15_000_000_000)
+    total_rectangle_area: float = Field(ge=0, le=20_000_000_000_000_000)
+    total_rectangle_perimeter: float = Field(ge=0, le=40_000_000_000)
+    geometries: list[DrawingGeometryLineAnalysis | DrawingGeometryRectangleAnalysis] = Field(
+        max_length=5000
+    )
+    measurement_unit: Literal["drawing_units"]
