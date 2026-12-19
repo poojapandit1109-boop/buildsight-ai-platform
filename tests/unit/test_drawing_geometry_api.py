@@ -17,6 +17,9 @@ from buildsight.ingestion.drawing_geometry_extractor import (
 from buildsight.ingestion.drawing_geometry_validator import (
     DrawingGeometryValidationError,
 )
+from buildsight.ingestion.drawing_spatial_relationship_detector import (
+    DrawingSpatialRelationshipError,
+)
 from buildsight.ingestion.schemas import (
     DrawingGeometryAnalysisResponse,
     DrawingGeometryExtractionRequest,
@@ -886,6 +889,140 @@ def test_geometry_api_maps_detection_service_errors_to_422(
                     "y1": 0,
                     "x2": 100,
                     "y2": 0,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "http_422"
+    assert response.json()["request_id"]
+
+
+def test_geometry_api_detects_spatial_relationships(
+    tmp_path,
+    monkeypatch,
+):
+    """Return spatial relationships between supplied geometry primitives."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/relationships",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                },
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 100,
+                    "x2": 100,
+                    "y2": 0,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["page_number"] == 1
+    assert data["geometry_count"] == 2
+    assert data["relationship_count"] >= 1
+    assert data["relationships_truncated"] is False
+
+    assert {
+        "geometry_index_a": 0,
+        "geometry_index_b": 1,
+        "relationship_type": "intersects",
+    } in data["relationships"]
+
+
+def test_geometry_api_rejects_empty_spatial_relationship_input(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject spatial relationship requests without geometries."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/relationships",
+        json={
+            "page_number": 1,
+            "geometries": [],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_rejects_excessive_spatial_relationship_input(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject more than 300 geometries before pairwise analysis."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    geometries = [
+        {
+            "geometry_type": "line",
+            "x1": index,
+            "y1": 0,
+            "x2": index + 1,
+            "y2": 0,
+        }
+        for index in range(301)
+    ]
+
+    response = client.post(
+        "/drawings/geometry/relationships",
+        json={
+            "page_number": 1,
+            "geometries": geometries,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_maps_spatial_relationship_service_errors_to_422(
+    tmp_path,
+    monkeypatch,
+):
+    """Map spatial relationship service failures to HTTP 422."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    def raise_relationship_error(request):
+        raise DrawingSpatialRelationshipError("Spatial relationship detection failed.")
+
+    monkeypatch.setattr(
+        inspection,
+        "detect_drawing_spatial_relationships",
+        raise_relationship_error,
+    )
+
+    response = client.post(
+        "/drawings/geometry/relationships",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
                 }
             ],
         },

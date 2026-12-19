@@ -200,6 +200,50 @@ class DrawingGeometryPrimitive(BaseModel):
         return self
 
 
+class DrawingSpatialRelationshipRequest(BaseModel):
+    """Input and tolerances for bounded spatial relationship detection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=300,
+    )
+    proximity_threshold: float = Field(default=10.0, gt=0, le=100_000)
+    endpoint_tolerance: float = Field(default=1e-6, ge=0, le=100)
+    line_angle_tolerance_degrees: float = Field(default=2.0, ge=0, le=15)
+    alignment_distance: float = Field(default=1.0, ge=0, le=100_000)
+
+
+class DrawingSpatialRelationship(BaseModel):
+    """One geometric relationship between two supplied primitives."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    geometry_index_a: int = Field(ge=0, le=299)
+    geometry_index_b: int = Field(ge=0, le=299)
+    relationship_type: Literal[
+        "intersects",
+        "connected",
+        "nearby",
+        "aligned",
+        "contains",
+    ]
+
+
+class DrawingSpatialRelationshipResponse(BaseModel):
+    """Spatial relationships detected on one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=1, le=300)
+    relationship_count: int = Field(ge=0)
+    relationships_truncated: bool
+    relationships: list[DrawingSpatialRelationship] = Field(max_length=20_000)
+
+
 class DrawingGeometryExtractionRequest(BaseModel):
     """Input containing explicit geometry primitives for one drawing page."""
 

@@ -47,6 +47,10 @@ from buildsight.ingestion.drawing_scale_validator import (
     DrawingScaleValidationError,
     validate_drawing_scales,
 )
+from buildsight.ingestion.drawing_spatial_relationship_detector import (
+    DrawingSpatialRelationshipError,
+    detect_drawing_spatial_relationships,
+)
 from buildsight.ingestion.drawing_text_extractor import (
     DrawingTextExtractionError,
     extract_drawing_text,
@@ -68,6 +72,8 @@ from buildsight.ingestion.schemas import (
     DrawingOCRResponse,
     DrawingScaleDetectionResponse,
     DrawingScaleValidationResponse,
+    DrawingSpatialRelationshipRequest,
+    DrawingSpatialRelationshipResponse,
     DrawingTextExtractionResponse,
 )
 
@@ -350,6 +356,26 @@ def detect_uploaded_drawing_components(
         return detect_drawing_components(request)
 
     except DrawingComponentDetectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/geometry/relationships",
+    response_model=DrawingSpatialRelationshipResponse,
+    summary="Detect spatial relationships between drawing geometries",
+)
+def detect_uploaded_drawing_spatial_relationships(
+    request: DrawingSpatialRelationshipRequest,
+) -> DrawingSpatialRelationshipResponse:
+    """Detect relationships between explicitly supplied geometry primitives."""
+
+    try:
+        return detect_drawing_spatial_relationships(request)
+
+    except DrawingSpatialRelationshipError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
