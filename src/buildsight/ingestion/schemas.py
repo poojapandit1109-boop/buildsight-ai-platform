@@ -259,3 +259,57 @@ class DrawingGeometryAnalysisResponse(BaseModel):
         max_length=5000
     )
     measurement_unit: Literal["drawing_units"]
+
+
+class DrawingGeometryValidationRequest(BaseModel):
+    """Input and configurable thresholds for geometry quality validation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=5000,
+    )
+    minimum_line_length: float = Field(default=1.0, gt=0, le=1_000_000)
+    maximum_line_length: float = Field(default=100_000.0, gt=0, le=3_000_000)
+    check_duplicates: bool = True
+    check_rectangle_overlaps: bool = True
+
+    @model_validator(mode="after")
+    def validate_line_length_thresholds(self):
+        """Ensure the maximum line length exceeds the minimum."""
+
+        if self.maximum_line_length <= self.minimum_line_length:
+            raise ValueError("Maximum line length must exceed minimum line length.")
+
+        return self
+
+
+class DrawingGeometryQualityIssue(BaseModel):
+    """One detected geometry quality issue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    issue_type: Literal[
+        "duplicate_geometry",
+        "short_line",
+        "long_line",
+        "overlapping_rectangles",
+    ]
+    severity: Literal["warning"]
+    message: str = Field(min_length=1, max_length=500)
+    geometry_indices: list[int] = Field(min_length=1, max_length=2)
+
+
+class DrawingGeometryValidationResponse(BaseModel):
+    """Geometry quality validation results for one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=1, le=5000)
+    issue_count: int = Field(ge=0)
+    is_valid: bool
+    issues_truncated: bool
+    issues: list[DrawingGeometryQualityIssue] = Field(max_length=20_000)

@@ -14,6 +14,10 @@ from buildsight.ingestion.drawing_geometry_extractor import (
     DrawingGeometryExtractionError,
     extract_drawing_geometry,
 )
+from buildsight.ingestion.drawing_geometry_validator import (
+    DrawingGeometryValidationError,
+    validate_drawing_geometry,
+)
 from buildsight.ingestion.drawing_inspector import (
     DrawingInspectionError,
     DrawingNotFoundError,
@@ -44,6 +48,8 @@ from buildsight.ingestion.schemas import (
     DrawingGeometryAnalysisResponse,
     DrawingGeometryExtractionRequest,
     DrawingGeometryExtractionResponse,
+    DrawingGeometryValidationRequest,
+    DrawingGeometryValidationResponse,
     DrawingInspectionResponse,
     DrawingMeasurementRequest,
     DrawingMeasurementResponse,
@@ -272,6 +278,26 @@ def analyze_uploaded_drawing_geometry(
         return analyze_drawing_geometry(request)
 
     except DrawingGeometryAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/geometry/validate",
+    response_model=DrawingGeometryValidationResponse,
+    summary="Validate drawing geometry quality",
+)
+def validate_uploaded_drawing_geometry(
+    request: DrawingGeometryValidationRequest,
+) -> DrawingGeometryValidationResponse:
+    """Check supplied geometry for duplicates, unusual lines, and overlaps."""
+
+    try:
+        return validate_drawing_geometry(request)
+
+    except DrawingGeometryValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
