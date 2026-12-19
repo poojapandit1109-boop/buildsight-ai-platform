@@ -15,6 +15,14 @@ from buildsight.ingestion.drawing_ocr import (
     DrawingOCRError,
     extract_drawing_ocr,
 )
+from buildsight.ingestion.drawing_scale_detector import (
+    DrawingScaleDetectionError,
+    detect_drawing_scales,
+)
+from buildsight.ingestion.drawing_scale_validator import (
+    DrawingScaleValidationError,
+    validate_drawing_scales,
+)
 from buildsight.ingestion.drawing_text_extractor import (
     DrawingTextExtractionError,
     extract_drawing_text,
@@ -23,6 +31,8 @@ from buildsight.ingestion.schemas import (
     DrawingDimensionExtractionResponse,
     DrawingInspectionResponse,
     DrawingOCRResponse,
+    DrawingScaleDetectionResponse,
+    DrawingScaleValidationResponse,
     DrawingTextExtractionResponse,
 )
 
@@ -130,6 +140,61 @@ def extract_uploaded_drawing_dimensions(
         DrawingInspectionError,
         DrawingDimensionExtractionError,
     ) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get(
+    "/{file_id}/scale",
+    response_model=DrawingScaleDetectionResponse,
+    summary="Detect scale annotations from an uploaded architectural drawing",
+)
+def detect_uploaded_drawing_scales(
+    file_id: UUID,
+) -> DrawingScaleDetectionResponse:
+    """Detect and normalize scale annotations using local drawing OCR."""
+
+    try:
+        return detect_drawing_scales(file_id)
+
+    except DrawingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except (
+        DrawingInspectionError,
+        DrawingScaleDetectionError,
+    ) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get(
+    "/{file_id}/scale/validate",
+    response_model=DrawingScaleValidationResponse,
+    summary="Validate scale annotation consistency across drawing pages",
+)
+def validate_uploaded_drawing_scales(
+    file_id: UUID,
+) -> DrawingScaleValidationResponse:
+    """Validate detected scale annotations and flag pages for manual review."""
+
+    try:
+        return validate_drawing_scales(file_id)
+
+    except DrawingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except DrawingScaleValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),

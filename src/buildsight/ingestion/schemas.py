@@ -97,3 +97,52 @@ class DrawingDimensionExtractionResponse(BaseModel):
     page_count: int = Field(ge=1, le=20)
     dimensions: list[DrawingDimension] = Field(max_length=1000)
     dimension_count: int = Field(ge=0, le=1000)
+
+
+class DrawingScale(BaseModel):
+    """A normalized scale annotation detected on an architectural drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1)
+    raw_text: str = Field(min_length=1, max_length=100)
+    numerator: int = Field(ge=1, le=1000)
+    denominator: int = Field(ge=1, le=100000)
+
+
+class DrawingScaleDetectionResponse(BaseModel):
+    """Detected drawing scales across an uploaded architectural drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: UUID
+    filename: str
+    page_count: int = Field(ge=1, le=20)
+    scales: list[DrawingScale] = Field(max_length=100)
+    scale_count: int = Field(ge=0, le=100)
+
+
+class DrawingScalePageValidation(BaseModel):
+    """Scale annotation consistency result for one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1)
+    status: Literal["not_detected", "single_scale", "multiple_scales"]
+    detected_scale_count: int = Field(ge=0, le=100)
+    scales: list[DrawingScale] = Field(max_length=100)
+    requires_manual_review: bool
+
+
+class DrawingScaleValidationResponse(BaseModel):
+    """Page-level scale annotation validation results."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: UUID
+    filename: str
+    page_count: int = Field(ge=1, le=20)
+    pages: list[DrawingScalePageValidation] = Field(max_length=20)
+    pages_without_scale: int = Field(ge=0, le=20)
+    pages_with_multiple_scales: int = Field(ge=0, le=20)
+    requires_manual_review: bool
