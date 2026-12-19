@@ -2,6 +2,9 @@ from fastapi.testclient import TestClient
 
 from buildsight.api.app import create_app
 from buildsight.api.routes import drawings, inspection
+from buildsight.ingestion.drawing_component_detector import (
+    DrawingComponentDetectionError,
+)
 from buildsight.ingestion.drawing_geometry_analyzer import (
     DrawingGeometryAnalysisError,
 )
@@ -692,6 +695,188 @@ def test_geometry_api_maps_classification_service_errors_to_422(
 
     response = client.post(
         "/drawings/geometry/classify",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 0,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "http_422"
+    assert response.json()["request_id"]
+
+
+def test_geometry_api_detects_component_candidates(
+    tmp_path,
+    monkeypatch,
+):
+    """Detect evidence-backed candidates from supplied geometry."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/detect",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 200,
+                    "y2": 0,
+                },
+                {
+                    "geometry_type": "line",
+                    "x1": 20,
+                    "y1": 10,
+                    "x2": 20,
+                    "y2": 210,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 200,
+                    "y2": 100,
+                },
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 200,
+                    "y2": 200,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["page_number"] == 1
+    assert data["geometry_count"] == 4
+    assert data["candidate_count"] == 3
+
+    candidates = data["candidates"]
+
+    assert [candidate["geometry_index"] for candidate in candidates] == [
+        0,
+        1,
+        2,
+    ]
+
+    assert candidates[0]["candidate_type"] == "wall_axis_candidate"
+    assert candidates[0]["orientation"] == "horizontal"
+    assert candidates[0]["length"] == 200
+
+    assert candidates[1]["candidate_type"] == "wall_axis_candidate"
+    assert candidates[1]["orientation"] == "vertical"
+    assert candidates[1]["length"] == 200
+
+    assert candidates[2]["candidate_type"] == "rectangular_feature_candidate"
+    assert candidates[2]["area"] == 20000
+    assert candidates[2]["aspect_ratio"] == 2
+
+
+def test_geometry_api_returns_empty_candidate_list_when_no_match(
+    tmp_path,
+    monkeypatch,
+):
+    """Return a valid empty result when no geometry meets detection rules."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/detect",
+        json={
+            "page_number": 1,
+            "minimum_wall_axis_length": 500,
+            "minimum_rectangle_area": 50000,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["geometry_count"] == 2
+    assert data["candidate_count"] == 0
+    assert data["candidates"] == []
+
+
+def test_geometry_api_rejects_invalid_detection_threshold(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject detection thresholds outside configured bounds."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/detect",
+        json={
+            "page_number": 1,
+            "line_angle_tolerance_degrees": 50,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 0,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_maps_detection_service_errors_to_422(
+    tmp_path,
+    monkeypatch,
+):
+    """Map component detection service failures to HTTP 422."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    def raise_detection_error(request):
+        raise DrawingComponentDetectionError("Component detection failed.")
+
+    monkeypatch.setattr(
+        inspection,
+        "detect_drawing_components",
+        raise_detection_error,
+    )
+
+    response = client.post(
+        "/drawings/geometry/detect",
         json={
             "page_number": 1,
             "geometries": [

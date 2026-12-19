@@ -315,6 +315,72 @@ class DrawingGeometryValidationResponse(BaseModel):
     issues: list[DrawingGeometryQualityIssue] = Field(max_length=20_000)
 
 
+class DrawingComponentDetectionRequest(BaseModel):
+    """Input and thresholds for deterministic component candidate detection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=5000,
+    )
+    minimum_wall_axis_length: float = Field(default=100.0, gt=0, le=1_000_000)
+    line_angle_tolerance_degrees: float = Field(default=5.0, ge=0, le=45)
+    minimum_rectangle_area: float = Field(default=100.0, gt=0, le=1_000_000_000_000)
+
+
+class DrawingComponentCandidate(BaseModel):
+    """Evidence-backed geometric candidate, not a confirmed building component."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    geometry_index: int = Field(ge=0, le=4999)
+    candidate_type: Literal[
+        "wall_axis_candidate",
+        "rectangular_feature_candidate",
+    ]
+    geometry_type: Literal["line", "rectangle"]
+    evidence: list[str] = Field(min_length=1, max_length=5)
+    orientation: Literal["horizontal", "vertical"] | None = None
+    length: float | None = Field(default=None, gt=0)
+    area: float | None = Field(default=None, gt=0)
+    aspect_ratio: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_candidate_fields(self):
+        """Ensure candidate measurements match the candidate type."""
+
+        if self.candidate_type == "wall_axis_candidate":
+            if self.geometry_type != "line":
+                raise ValueError("Wall-axis candidates must reference line geometry.")
+            if self.orientation is None or self.length is None:
+                raise ValueError("Wall-axis candidates require orientation and length.")
+            if self.area is not None or self.aspect_ratio is not None:
+                raise ValueError("Wall-axis candidates cannot contain rectangle measurements.")
+
+        if self.candidate_type == "rectangular_feature_candidate":
+            if self.geometry_type != "rectangle":
+                raise ValueError("Rectangular-feature candidates must reference rectangles.")
+            if self.area is None or self.aspect_ratio is None:
+                raise ValueError("Rectangular-feature candidates require area and aspect ratio.")
+            if self.orientation is not None or self.length is not None:
+                raise ValueError("Rectangular-feature candidates cannot contain line measurements.")
+
+        return self
+
+
+class DrawingComponentDetectionResponse(BaseModel):
+    """Geometric component candidates detected on one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=1, le=5000)
+    candidate_count: int = Field(ge=0, le=5000)
+    candidates: list[DrawingComponentCandidate] = Field(max_length=5000)
+
+
 class DrawingGeometryClassificationRequest(BaseModel):
     """Input and thresholds for deterministic geometry classification."""
 

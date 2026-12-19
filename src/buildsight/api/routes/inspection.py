@@ -2,6 +2,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
+from buildsight.ingestion.drawing_component_detector import (
+    DrawingComponentDetectionError,
+    detect_drawing_components,
+)
 from buildsight.ingestion.drawing_dimension_extractor import (
     DrawingDimensionExtractionError,
     extract_drawing_dimensions,
@@ -48,6 +52,8 @@ from buildsight.ingestion.drawing_text_extractor import (
     extract_drawing_text,
 )
 from buildsight.ingestion.schemas import (
+    DrawingComponentDetectionRequest,
+    DrawingComponentDetectionResponse,
     DrawingDimensionExtractionResponse,
     DrawingGeometryAnalysisResponse,
     DrawingGeometryClassificationRequest,
@@ -324,6 +330,26 @@ def classify_uploaded_drawing_geometry(
         return classify_drawing_geometry(request)
 
     except DrawingGeometryClassificationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/geometry/detect",
+    response_model=DrawingComponentDetectionResponse,
+    summary="Detect geometry-based architectural component candidates",
+)
+def detect_uploaded_drawing_components(
+    request: DrawingComponentDetectionRequest,
+) -> DrawingComponentDetectionResponse:
+    """Detect evidence-backed candidates from supplied geometry primitives."""
+
+    try:
+        return detect_drawing_components(request)
+
+    except DrawingComponentDetectionError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
