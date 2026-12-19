@@ -2,6 +2,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
+from buildsight.ingestion.drawing_dimension_extractor import (
+    DrawingDimensionExtractionError,
+    extract_drawing_dimensions,
+)
 from buildsight.ingestion.drawing_inspector import (
     DrawingInspectionError,
     DrawingNotFoundError,
@@ -16,6 +20,7 @@ from buildsight.ingestion.drawing_text_extractor import (
     extract_drawing_text,
 )
 from buildsight.ingestion.schemas import (
+    DrawingDimensionExtractionResponse,
     DrawingInspectionResponse,
     DrawingOCRResponse,
     DrawingTextExtractionResponse,
@@ -96,6 +101,35 @@ def extract_uploaded_drawing_ocr(
         ) from exc
 
     except (DrawingInspectionError, DrawingOCRError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get(
+    "/{file_id}/dimensions",
+    response_model=DrawingDimensionExtractionResponse,
+    summary="Extract dimensions from an uploaded architectural drawing",
+)
+def extract_uploaded_drawing_dimensions(
+    file_id: UUID,
+) -> DrawingDimensionExtractionResponse:
+    """Extract and normalize explicitly labelled drawing dimensions."""
+
+    try:
+        return extract_drawing_dimensions(file_id)
+
+    except DrawingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except (
+        DrawingInspectionError,
+        DrawingDimensionExtractionError,
+    ) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),

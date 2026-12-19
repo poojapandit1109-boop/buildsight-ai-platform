@@ -72,3 +72,28 @@ class DrawingOCRResponse(BaseModel):
     pages: list[DrawingOCRPage] = Field(max_length=20)
     total_characters: int = Field(ge=0, le=200_000)
     truncated: bool = False
+
+
+class DrawingDimension(BaseModel):
+    """A normalized measurement extracted from an architectural drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1)
+    raw_text: str = Field(min_length=1, max_length=100)
+    value: float = Field(gt=0, le=1_000_000)
+    unit: Literal["mm", "cm", "m", "in", "ft"]
+    value_mm: float = Field(gt=0, le=1_000_000_000)
+    dimension_type: Literal["linear", "diameter"]
+
+
+class DrawingDimensionExtractionResponse(BaseModel):
+    """Structured dimension extraction results for an architectural drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: UUID
+    filename: str
+    page_count: int = Field(ge=1, le=20)
+    dimensions: list[DrawingDimension] = Field(max_length=1000)
+    dimension_count: int = Field(ge=0, le=1000)
