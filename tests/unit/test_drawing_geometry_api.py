@@ -1,0 +1,176 @@
+from fastapi.testclient import TestClient
+
+from buildsight.api.app import create_app
+from buildsight.api.routes import drawings, inspection
+from buildsight.ingestion.drawing_geometry_extractor import (
+    DrawingGeometryExtractionError,
+)
+from buildsight.ingestion.schemas import (
+    DrawingGeometryExtractionRequest,
+    DrawingGeometryExtractionResponse,
+)
+
+
+def create_client(tmp_path, monkeypatch):
+    """Create an API client with an isolated upload directory."""
+
+    monkeypatch.setattr(drawings, "UPLOAD_DIRECTORY", tmp_path)
+
+    return TestClient(create_app())
+
+
+def test_geometry_api_extracts_line_and_rectangle(
+    tmp_path,
+    monkeypatch,
+):
+    """Return validated line and rectangle geometry primitives."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/extract",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 10,
+                    "y1": 20,
+                    "x2": 100,
+                    "y2": 20,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 20,
+                    "y1": 30,
+                    "x2": 200,
+                    "y2": 150,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["page_number"] == 1
+    assert data["geometry_count"] == 2
+    assert len(data["geometries"]) == 2
+    assert data["geometries"][0]["geometry_type"] == "line"
+    assert data["geometries"][1]["geometry_type"] == "rectangle"
+
+
+def test_geometry_api_rejects_zero_length_line(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject geometry containing a zero-length line."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/extract",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 10,
+                    "y1": 20,
+                    "x2": 10,
+                    "y2": 20,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_rejects_unexpected_fields(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject unexpected geometry request fields."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/extract",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                    "color": "red",
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_rejects_empty_geometry_list(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject requests without geometry primitives."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/extract",
+        json={
+            "page_number": 1,
+            "geometries": [],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_maps_service_errors_to_422(
+    tmp_path,
+    monkeypatch,
+):
+    """Map geometry service failures to HTTP 422."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    def raise_geometry_error(
+        request: DrawingGeometryExtractionRequest,
+    ) -> DrawingGeometryExtractionResponse:
+        raise DrawingGeometryExtractionError("Geometry extraction failed.")
+
+    monkeypatch.setattr(
+        inspection,
+        "extract_drawing_geometry",
+        raise_geometry_error,
+    )
+
+    response = client.post(
+        "/drawings/geometry/extract",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "http_422"
+    assert response.json()["error"]["message"] == "Request failed"
+    assert response.json()["request_id"]

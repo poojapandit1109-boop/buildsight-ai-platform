@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class DrawingInspectionResponse(BaseModel):
@@ -172,3 +172,51 @@ class DrawingMeasurementResponse(BaseModel):
     real_world_value: float = Field(gt=0)
     output_unit: Literal["mm", "cm", "m", "in", "ft"]
     real_world_value_mm: float = Field(gt=0, le=1_000_000_000)
+
+
+class DrawingGeometryPrimitive(BaseModel):
+    """Validated line or rectangle geometry in drawing page coordinates."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    geometry_type: Literal["line", "rectangle"]
+    x1: float = Field(ge=-1_000_000, le=1_000_000)
+    y1: float = Field(ge=-1_000_000, le=1_000_000)
+    x2: float = Field(ge=-1_000_000, le=1_000_000)
+    y2: float = Field(ge=-1_000_000, le=1_000_000)
+
+    @model_validator(mode="after")
+    def validate_geometry_coordinates(self):
+        """Reject zero-length lines and invalid rectangle bounds."""
+
+        if self.geometry_type == "line":
+            if self.x1 == self.x2 and self.y1 == self.y2:
+                raise ValueError("Line geometry must have non-zero length.")
+
+        if self.geometry_type == "rectangle":
+            if self.x2 <= self.x1 or self.y2 <= self.y1:
+                raise ValueError("Rectangle coordinates must define positive width and height.")
+
+        return self
+
+
+class DrawingGeometryExtractionRequest(BaseModel):
+    """Input containing explicit geometry primitives for one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=5000,
+    )
+
+
+class DrawingGeometryExtractionResponse(BaseModel):
+    """Structured geometry primitives for an architectural drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(max_length=5000)
+    geometry_count: int = Field(ge=0, le=5000)
