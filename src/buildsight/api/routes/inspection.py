@@ -7,7 +7,14 @@ from buildsight.ingestion.drawing_inspector import (
     DrawingNotFoundError,
     inspect_drawing,
 )
-from buildsight.ingestion.schemas import DrawingInspectionResponse
+from buildsight.ingestion.drawing_text_extractor import (
+    DrawingTextExtractionError,
+    extract_drawing_text,
+)
+from buildsight.ingestion.schemas import (
+    DrawingInspectionResponse,
+    DrawingTextExtractionResponse,
+)
 
 router = APIRouter(prefix="/drawings", tags=["drawing-inspection"])
 
@@ -32,6 +39,32 @@ def inspect_uploaded_drawing(
         ) from exc
 
     except DrawingInspectionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get(
+    "/{file_id}/extract-text",
+    response_model=DrawingTextExtractionResponse,
+    summary="Extract native text from an uploaded PDF drawing",
+)
+def extract_uploaded_drawing_text(
+    file_id: UUID,
+) -> DrawingTextExtractionResponse:
+    """Extract bounded native text from an uploaded PDF drawing."""
+
+    try:
+        return extract_drawing_text(file_id)
+
+    except DrawingNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except DrawingTextExtractionError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
