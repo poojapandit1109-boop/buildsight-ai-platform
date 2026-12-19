@@ -5,6 +5,9 @@ from buildsight.api.routes import drawings, inspection
 from buildsight.ingestion.drawing_geometry_analyzer import (
     DrawingGeometryAnalysisError,
 )
+from buildsight.ingestion.drawing_geometry_classifier import (
+    DrawingGeometryClassificationError,
+)
 from buildsight.ingestion.drawing_geometry_extractor import (
     DrawingGeometryExtractionError,
 )
@@ -514,4 +517,195 @@ def test_geometry_validation_api_maps_service_errors_to_422(
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "http_422"
     assert response.json()["error"]["message"] == "Request failed"
+    assert response.json()["request_id"]
+
+
+def test_geometry_api_classifies_mixed_geometry(
+    tmp_path,
+    monkeypatch,
+):
+    """Return deterministic orientation and shape classifications."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/classify",
+        json={
+            "page_number": 2,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 0,
+                },
+                {
+                    "geometry_type": "line",
+                    "x1": 10,
+                    "y1": 0,
+                    "x2": 10,
+                    "y2": 100,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 200,
+                    "y2": 100,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 200,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["page_number"] == 2
+    assert data["geometry_count"] == 4
+
+    assert data["classifications"][0]["orientation"] == "horizontal"
+    assert data["classifications"][0]["angle_degrees"] == 0
+
+    assert data["classifications"][1]["orientation"] == "vertical"
+    assert data["classifications"][1]["angle_degrees"] == 90
+
+    assert data["classifications"][2]["shape_class"] == "wide"
+    assert data["classifications"][2]["aspect_ratio"] == 2
+
+    assert data["classifications"][3]["shape_class"] == "tall"
+    assert data["classifications"][3]["aspect_ratio"] == 0.5
+
+
+def test_geometry_api_classification_uses_custom_thresholds(
+    tmp_path,
+    monkeypatch,
+):
+    """Apply caller-provided orientation and rectangle thresholds."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/classify",
+        json={
+            "page_number": 1,
+            "line_angle_tolerance_degrees": 15,
+            "rectangle_square_ratio_tolerance": 2,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 10,
+                },
+                {
+                    "geometry_type": "rectangle",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 150,
+                    "y2": 100,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["classifications"][0]["orientation"] == "horizontal"
+    assert data["classifications"][1]["shape_class"] == "square_like"
+
+
+def test_geometry_api_classification_rejects_empty_geometry(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject classification requests without geometry primitives."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/classify",
+        json={
+            "page_number": 1,
+            "geometries": [],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_classification_rejects_invalid_threshold(
+    tmp_path,
+    monkeypatch,
+):
+    """Reject classification thresholds outside configured bounds."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    response = client.post(
+        "/drawings/geometry/classify",
+        json={
+            "page_number": 1,
+            "line_angle_tolerance_degrees": 50,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 100,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_geometry_api_maps_classification_service_errors_to_422(
+    tmp_path,
+    monkeypatch,
+):
+    """Map geometry classification service failures to HTTP 422."""
+
+    client = create_client(tmp_path, monkeypatch)
+
+    def raise_classification_error(request):
+        raise DrawingGeometryClassificationError("Geometry classification failed.")
+
+    monkeypatch.setattr(
+        inspection,
+        "classify_drawing_geometry",
+        raise_classification_error,
+    )
+
+    response = client.post(
+        "/drawings/geometry/classify",
+        json={
+            "page_number": 1,
+            "geometries": [
+                {
+                    "geometry_type": "line",
+                    "x1": 0,
+                    "y1": 0,
+                    "x2": 100,
+                    "y2": 0,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "http_422"
     assert response.json()["request_id"]

@@ -313,3 +313,61 @@ class DrawingGeometryValidationResponse(BaseModel):
     is_valid: bool
     issues_truncated: bool
     issues: list[DrawingGeometryQualityIssue] = Field(max_length=20_000)
+
+
+class DrawingGeometryClassificationRequest(BaseModel):
+    """Input and thresholds for deterministic geometry classification."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=5000,
+    )
+    line_angle_tolerance_degrees: float = Field(default=5.0, ge=0, le=45)
+    rectangle_square_ratio_tolerance: float = Field(default=1.1, gt=1, le=10)
+
+
+class DrawingGeometryClassification(BaseModel):
+    """Classification result for one geometry primitive."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    geometry_index: int = Field(ge=0, le=4999)
+    geometry_type: Literal["line", "rectangle"]
+    orientation: Literal["horizontal", "vertical", "diagonal"] | None = None
+    angle_degrees: float | None = Field(default=None, ge=0, le=90)
+    shape_class: Literal["square_like", "wide", "tall"] | None = None
+    aspect_ratio: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_classification_fields(self):
+        """Ensure classification fields match the geometry type."""
+
+        if self.geometry_type == "line":
+            if self.orientation is None or self.angle_degrees is None:
+                raise ValueError("Line classifications require orientation and angle.")
+            if self.shape_class is not None or self.aspect_ratio is not None:
+                raise ValueError("Line classifications cannot contain rectangle fields.")
+
+        if self.geometry_type == "rectangle":
+            if self.shape_class is None or self.aspect_ratio is None:
+                raise ValueError("Rectangle classifications require shape class and aspect ratio.")
+            if self.orientation is not None or self.angle_degrees is not None:
+                raise ValueError("Rectangle classifications cannot contain line fields.")
+
+        return self
+
+
+class DrawingGeometryClassificationResponse(BaseModel):
+    """Deterministic geometry classifications for one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=1, le=5000)
+    classifications: list[DrawingGeometryClassification] = Field(
+        min_length=1,
+        max_length=5000,
+    )

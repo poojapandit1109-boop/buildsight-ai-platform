@@ -10,6 +10,10 @@ from buildsight.ingestion.drawing_geometry_analyzer import (
     DrawingGeometryAnalysisError,
     analyze_drawing_geometry,
 )
+from buildsight.ingestion.drawing_geometry_classifier import (
+    DrawingGeometryClassificationError,
+    classify_drawing_geometry,
+)
 from buildsight.ingestion.drawing_geometry_extractor import (
     DrawingGeometryExtractionError,
     extract_drawing_geometry,
@@ -46,6 +50,8 @@ from buildsight.ingestion.drawing_text_extractor import (
 from buildsight.ingestion.schemas import (
     DrawingDimensionExtractionResponse,
     DrawingGeometryAnalysisResponse,
+    DrawingGeometryClassificationRequest,
+    DrawingGeometryClassificationResponse,
     DrawingGeometryExtractionRequest,
     DrawingGeometryExtractionResponse,
     DrawingGeometryValidationRequest,
@@ -298,6 +304,26 @@ def validate_uploaded_drawing_geometry(
         return validate_drawing_geometry(request)
 
     except DrawingGeometryValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/geometry/classify",
+    response_model=DrawingGeometryClassificationResponse,
+    summary="Classify drawing geometry orientation and proportions",
+)
+def classify_uploaded_drawing_geometry(
+    request: DrawingGeometryClassificationRequest,
+) -> DrawingGeometryClassificationResponse:
+    """Classify supplied lines and rectangles by geometric properties."""
+
+    try:
+        return classify_drawing_geometry(request)
+
+    except DrawingGeometryClassificationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
