@@ -11,6 +11,10 @@ from buildsight.ingestion.drawing_inspector import (
     DrawingNotFoundError,
     inspect_drawing,
 )
+from buildsight.ingestion.drawing_measurement import (
+    DrawingMeasurementError,
+    calculate_drawing_measurement,
+)
 from buildsight.ingestion.drawing_ocr import (
     DrawingOCRError,
     extract_drawing_ocr,
@@ -30,6 +34,8 @@ from buildsight.ingestion.drawing_text_extractor import (
 from buildsight.ingestion.schemas import (
     DrawingDimensionExtractionResponse,
     DrawingInspectionResponse,
+    DrawingMeasurementRequest,
+    DrawingMeasurementResponse,
     DrawingOCRResponse,
     DrawingScaleDetectionResponse,
     DrawingScaleValidationResponse,
@@ -195,6 +201,26 @@ def validate_uploaded_drawing_scales(
         ) from exc
 
     except DrawingScaleValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/measure",
+    response_model=DrawingMeasurementResponse,
+    summary="Calculate a real-world measurement using an explicit drawing scale",
+)
+def calculate_uploaded_drawing_measurement(
+    request: DrawingMeasurementRequest,
+) -> DrawingMeasurementResponse:
+    """Calculate a real-world measurement from an explicit paper measurement and scale."""
+
+    try:
+        return calculate_drawing_measurement(request)
+
+    except DrawingMeasurementError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),

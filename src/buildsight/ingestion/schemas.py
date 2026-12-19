@@ -146,3 +146,29 @@ class DrawingScaleValidationResponse(BaseModel):
     pages_without_scale: int = Field(ge=0, le=20)
     pages_with_multiple_scales: int = Field(ge=0, le=20)
     requires_manual_review: bool
+
+
+class DrawingMeasurementRequest(BaseModel):
+    """Input for deterministic scale-aware drawing measurement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paper_value: float = Field(gt=0, le=1_000_000)
+    paper_unit: Literal["mm", "cm", "in"]
+    scale_numerator: int = Field(ge=1, le=1000)
+    scale_denominator: int = Field(ge=1, le=100000)
+    output_unit: Literal["mm", "cm", "m", "in", "ft"] = "mm"
+
+
+class DrawingMeasurementResponse(BaseModel):
+    """Calculated real-world measurement using an explicit drawing scale."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paper_value: float = Field(gt=0, le=1_000_000)
+    paper_unit: Literal["mm", "cm", "in"]
+    scale_numerator: int = Field(ge=1, le=1000)
+    scale_denominator: int = Field(ge=1, le=100000)
+    real_world_value: float = Field(gt=0)
+    output_unit: Literal["mm", "cm", "m", "in", "ft"]
+    real_world_value_mm: float = Field(gt=0, le=1_000_000_000)
