@@ -55,6 +55,10 @@ from buildsight.ingestion.drawing_text_extractor import (
     DrawingTextExtractionError,
     extract_drawing_text,
 )
+from buildsight.ingestion.drawing_topology_analyzer import (
+    DrawingTopologyError,
+    analyze_drawing_topology,
+)
 from buildsight.ingestion.schemas import (
     DrawingComponentDetectionRequest,
     DrawingComponentDetectionResponse,
@@ -75,6 +79,8 @@ from buildsight.ingestion.schemas import (
     DrawingSpatialRelationshipRequest,
     DrawingSpatialRelationshipResponse,
     DrawingTextExtractionResponse,
+    DrawingTopologyRequest,
+    DrawingTopologyResponse,
 )
 
 router = APIRouter(prefix="/drawings", tags=["drawing-inspection"])
@@ -376,6 +382,26 @@ def detect_uploaded_drawing_spatial_relationships(
         return detect_drawing_spatial_relationships(request)
 
     except DrawingSpatialRelationshipError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/geometry/topology",
+    response_model=DrawingTopologyResponse,
+    summary="Analyze connected drawing geometry groups",
+)
+def analyze_uploaded_drawing_topology(
+    request: DrawingTopologyRequest,
+) -> DrawingTopologyResponse:
+    """Analyze connected groups and isolated geometry primitives."""
+
+    try:
+        return analyze_drawing_topology(request)
+
+    except DrawingTopologyError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),

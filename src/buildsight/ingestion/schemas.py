@@ -244,6 +244,52 @@ class DrawingSpatialRelationshipResponse(BaseModel):
     relationships: list[DrawingSpatialRelationship] = Field(max_length=20_000)
 
 
+class DrawingTopologyRequest(BaseModel):
+    """Input for bounded drawing topology analysis."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=300,
+    )
+    endpoint_tolerance: float = Field(
+        default=1e-6,
+        ge=0,
+        le=100,
+    )
+
+
+class DrawingTopologyGroup(BaseModel):
+    """A connected group of drawing geometries."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    group_id: int = Field(ge=0, le=299)
+    geometry_indices: list[int] = Field(
+        min_length=1,
+        max_length=300,
+    )
+
+
+class DrawingTopologyResponse(BaseModel):
+    """Connected groups and isolated geometry indices."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=1, le=300)
+    group_count: int = Field(ge=1, le=300)
+    isolated_geometry_count: int = Field(ge=0, le=300)
+    groups: list[DrawingTopologyGroup] = Field(
+        max_length=300,
+    )
+    isolated_geometry_indices: list[int] = Field(
+        max_length=300,
+    )
+
+
 class DrawingGeometryExtractionRequest(BaseModel):
     """Input containing explicit geometry primitives for one drawing page."""
 
