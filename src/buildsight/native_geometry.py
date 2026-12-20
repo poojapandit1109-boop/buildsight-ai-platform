@@ -1,0 +1,232 @@
+﻿from __future__ import annotations
+
+import ctypes
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+
+class _BSPoint2D(ctypes.Structure):
+    _fields_ = [
+        ("x", ctypes.c_double),
+        ("y", ctypes.c_double),
+    ]
+
+
+class _BSLineSegment2D(ctypes.Structure):
+    _fields_ = [
+        ("start", _BSPoint2D),
+        ("end", _BSPoint2D),
+    ]
+
+
+class _BSRectangle2D(ctypes.Structure):
+    _fields_ = [
+        ("minimum", _BSPoint2D),
+        ("maximum", _BSPoint2D),
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class Point2D:
+    x: float
+    y: float
+
+
+@dataclass(frozen=True, slots=True)
+class LineSegment2D:
+    start: Point2D
+    end: Point2D
+
+
+@dataclass(frozen=True, slots=True)
+class Rectangle2D:
+    minimum: Point2D
+    maximum: Point2D
+
+
+BS_GEOMETRY_OK = 0
+BS_GEOMETRY_INVALID_ARGUMENT = 1
+BS_GEOMETRY_INTERNAL_ERROR = 2
+
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+_DEFAULT_LIBRARY_PATH = (
+    _PROJECT_ROOT
+    / "cpp"
+    / "build"
+    / "buildsight_geometry.dll"
+)
+
+_library: ctypes.CDLL | None = None
+_dll_directory_handle = None
+
+
+def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
+    library.bs_geometry_distance.argtypes = [
+        ctypes.POINTER(_BSPoint2D),
+        ctypes.POINTER(_BSPoint2D),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    library.bs_geometry_distance.restype = ctypes.c_int
+
+    library.bs_line_segment_length.argtypes = [
+        ctypes.POINTER(_BSLineSegment2D),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    library.bs_line_segment_length.restype = ctypes.c_int
+
+    library.bs_rectangle_area.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    library.bs_rectangle_area.restype = ctypes.c_int
+
+    library.bs_rectangle_perimeter.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    library.bs_rectangle_perimeter.restype = ctypes.c_int
+
+    return library
+
+
+def _get_library() -> ctypes.CDLL:
+    global _library
+    global _dll_directory_handle
+
+    if _library is not None:
+        return _library
+
+    if not _DEFAULT_LIBRARY_PATH.is_file():
+        raise RuntimeError(
+            "BuildSight native geometry DLL was not found at "
+            f"{_DEFAULT_LIBRARY_PATH}. Build it before using native geometry."
+        )
+
+    if os.name == "nt" and _dll_directory_handle is None:
+        runtime_directory = Path(
+            os.environ.get(
+                "BUILDSIGHT_NATIVE_RUNTIME_DIR",
+                r"C:\msys64\ucrt64\bin",
+            )
+        )
+
+        if runtime_directory.is_dir():
+            _dll_directory_handle = os.add_dll_directory(
+                str(runtime_directory)
+            )
+
+    try:
+        library = ctypes.CDLL(str(_DEFAULT_LIBRARY_PATH))
+    except OSError as exc:
+        raise RuntimeError(
+            "Unable to load the BuildSight native geometry DLL. "
+            f"Original loader error: {exc}"
+        ) from exc
+
+    _library = _configure_library(library)
+    return _library
+
+def _to_native_point(point: Point2D) -> _BSPoint2D:
+    return _BSPoint2D(
+        float(point.x),
+        float(point.y),
+    )
+
+
+def _check_status(status: int, operation: str) -> None:
+    if status == BS_GEOMETRY_OK:
+        return
+
+    if status == BS_GEOMETRY_INVALID_ARGUMENT:
+        raise ValueError(
+            f"Native geometry rejected the input for {operation}."
+        )
+
+    if status == BS_GEOMETRY_INTERNAL_ERROR:
+        raise RuntimeError(
+            f"Native geometry encountered an internal error during {operation}."
+        )
+
+    raise RuntimeError(
+        f"Native geometry returned unknown status {status} during {operation}."
+    )
+
+
+def _execute(
+    operation: str,
+    native_function: Callable,
+    *arguments: object,
+) -> float:
+    result = ctypes.c_double(0.0)
+
+    status = native_function(
+        *arguments,
+        ctypes.byref(result),
+    )
+
+    _check_status(status, operation)
+
+    return result.value
+
+
+def distance(first: Point2D, second: Point2D) -> float:
+    native_first = _to_native_point(first)
+    native_second = _to_native_point(second)
+
+    library = _get_library()
+
+    return _execute(
+        "point distance",
+        library.bs_geometry_distance,
+        ctypes.byref(native_first),
+        ctypes.byref(native_second),
+    )
+
+
+def segment_length(segment: LineSegment2D) -> float:
+    native_segment = _BSLineSegment2D(
+        _to_native_point(segment.start),
+        _to_native_point(segment.end),
+    )
+
+    library = _get_library()
+
+    return _execute(
+        "line segment length",
+        library.bs_line_segment_length,
+        ctypes.byref(native_segment),
+    )
+
+
+def rectangle_area(rectangle: Rectangle2D) -> float:
+    native_rectangle = _BSRectangle2D(
+        _to_native_point(rectangle.minimum),
+        _to_native_point(rectangle.maximum),
+    )
+
+    library = _get_library()
+
+    return _execute(
+        "rectangle area",
+        library.bs_rectangle_area,
+        ctypes.byref(native_rectangle),
+    )
+
+
+def rectangle_perimeter(rectangle: Rectangle2D) -> float:
+    native_rectangle = _BSRectangle2D(
+        _to_native_point(rectangle.minimum),
+        _to_native_point(rectangle.maximum),
+    )
+
+    library = _get_library()
+
+    return _execute(
+        "rectangle perimeter",
+        library.bs_rectangle_perimeter,
+        ctypes.byref(native_rectangle),
+    )

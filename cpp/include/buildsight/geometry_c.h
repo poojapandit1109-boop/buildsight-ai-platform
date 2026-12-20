@@ -1,0 +1,61 @@
+﻿#pragma once
+
+#ifdef _WIN32
+    #ifdef BUILDSIGHT_GEOMETRY_EXPORTS
+        #define BS_GEOMETRY_API __declspec(dllexport)
+    #else
+        #define BS_GEOMETRY_API
+    #endif
+#else
+    #define BS_GEOMETRY_API
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum BSGeometryStatus {
+    BS_GEOMETRY_OK = 0,
+    BS_GEOMETRY_INVALID_ARGUMENT = 1,
+    BS_GEOMETRY_INTERNAL_ERROR = 2
+} BSGeometryStatus;
+
+typedef struct BSPoint2D {
+    double x;
+    double y;
+} BSPoint2D;
+
+typedef struct BSLineSegment2D {
+    BSPoint2D start;
+    BSPoint2D end;
+} BSLineSegment2D;
+
+typedef struct BSRectangle2D {
+    BSPoint2D minimum;
+    BSPoint2D maximum;
+} BSRectangle2D;
+
+BS_GEOMETRY_API BSGeometryStatus bs_geometry_distance(
+    const BSPoint2D* first,
+    const BSPoint2D* second,
+    double* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_line_segment_length(
+    const BSLineSegment2D* segment,
+    double* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_rectangle_area(
+    const BSRectangle2D* rectangle,
+    double* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_rectangle_perimeter(
+    const BSRectangle2D* rectangle,
+    double* result
+);
+
+#ifdef __cplusplus
+}
+#endif

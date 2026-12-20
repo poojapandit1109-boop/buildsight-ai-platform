@@ -47,3 +47,40 @@ can support construction pre-construction workflows.
 ## Project status
 
 Day 1: Repository and development environment setup.
+
+## Native C++ Geometry Engine
+
+BuildSight AI includes a native C++20 geometry engine integrated with Python through a C-compatible API and ctypes.
+
+### Architecture
+
+- C++ geometry core: `cpp/src/geometry.cpp`
+- C API bridge: `cpp/src/geometry_c.cpp`
+- C++ headers: `cpp/include/buildsight/`
+- Python integration: `src/buildsight/native_geometry.py`
+- Native tests: `cpp/tests/`
+- Python tests: `tests/unit/test_native_geometry.py`
+
+### Capabilities
+
+- 2D point validation and Euclidean distance.
+- Line segment validation and length.
+- Rectangle validation, width, height, area, and perimeter.
+- Safe C API error translation.
+- Python exception mapping for native errors.
+
+### Windows Build
+
+Prerequisite: MSYS2 UCRT64 with GCC/G++ installed at `C:\msys64\ucrt64\bin`.
+
+Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\cpp\build.ps1` from the project root.
+
+### Validation
+
+- C++ core: 18 tests passed.
+- C API DLL: 10 tests passed.
+- Python integration: 11 tests passed.
+- Full BuildSight suite: 343 tests passed.
+- Ruff: all checks passed.
+
+Native build artifacts are excluded from Git through `.gitignore`.
