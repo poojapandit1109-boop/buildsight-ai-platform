@@ -527,3 +527,49 @@ class DrawingGeometryClassificationResponse(BaseModel):
         min_length=1,
         max_length=5000,
     )
+
+
+class DrawingRegionRequest(BaseModel):
+    """Input for detecting enclosed geometric regions."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometries: list[DrawingGeometryPrimitive] = Field(
+        min_length=1,
+        max_length=100,
+    )
+    endpoint_tolerance: float = Field(
+        default=1e-6,
+        ge=0,
+        le=100,
+    )
+
+
+class DrawingEnclosedRegion(BaseModel):
+    """One bounded geometric face detected in a drawing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    region_id: int = Field(ge=0, le=10000)
+    geometry_indices: list[int] = Field(
+        min_length=1,
+        max_length=100,
+    )
+    vertices: list[tuple[float, float]] = Field(
+        min_length=3,
+        max_length=10000,
+    )
+    area: float = Field(gt=0, le=4_000_000_000_000)
+    perimeter: float = Field(gt=0, le=8_000_000)
+
+
+class DrawingRegionResponse(BaseModel):
+    """Enclosed geometric regions detected on one drawing page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=20)
+    geometry_count: int = Field(ge=1, le=100)
+    region_count: int = Field(ge=0, le=10000)
+    regions: list[DrawingEnclosedRegion] = Field(max_length=10000)

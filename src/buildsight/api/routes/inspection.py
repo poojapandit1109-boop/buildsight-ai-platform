@@ -39,6 +39,10 @@ from buildsight.ingestion.drawing_ocr import (
     DrawingOCRError,
     extract_drawing_ocr,
 )
+from buildsight.ingestion.drawing_region_detector import (
+    DrawingRegionDetectionError,
+    detect_drawing_regions,
+)
 from buildsight.ingestion.drawing_scale_detector import (
     DrawingScaleDetectionError,
     detect_drawing_scales,
@@ -74,6 +78,8 @@ from buildsight.ingestion.schemas import (
     DrawingMeasurementRequest,
     DrawingMeasurementResponse,
     DrawingOCRResponse,
+    DrawingRegionRequest,
+    DrawingRegionResponse,
     DrawingScaleDetectionResponse,
     DrawingScaleValidationResponse,
     DrawingSpatialRelationshipRequest,
@@ -402,6 +408,25 @@ def analyze_uploaded_drawing_topology(
         return analyze_drawing_topology(request)
 
     except DrawingTopologyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+@router.post(
+    "/geometry/regions",
+    response_model=DrawingRegionResponse,
+    summary="Detect enclosed drawing geometry regions",
+)
+def detect_uploaded_drawing_regions(
+    request: DrawingRegionRequest,
+) -> DrawingRegionResponse:
+    """Detect bounded geometric faces in drawing primitives."""
+
+    try:
+        return detect_drawing_regions(request)
+
+    except DrawingRegionDetectionError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
