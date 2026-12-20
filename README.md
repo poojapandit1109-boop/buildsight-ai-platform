@@ -80,7 +80,29 @@ Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\cpp\build.ps1` fr
 - C++ core: 18 tests passed.
 - C API DLL: 10 tests passed.
 - Python integration: 11 tests passed.
-- Full BuildSight suite: 343 tests passed.
+- Full BuildSight suite: 356 tests passed.
 - Ruff: all checks passed.
 
 Native build artifacts are excluded from Git through `.gitignore`.
+
+## Native Geometry Benchmark
+
+BuildSight benchmarks pure Python geometry reference functions against the native C++ geometry engine through Python `ctypes` integration.
+
+Operations include point distance, segment length, rectangle area, and rectangle perimeter.
+
+The benchmark checks numerical equivalence, performs 1,000 warmup iterations, and uses `time.perf_counter_ns()` to measure repeated workloads. It reports median latency, throughput, minimum and maximum latency, the Python-to-native latency ratio, and environment metadata.
+
+Run it with:
+
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.geometry_benchmark
+```
+
+Customize iterations and repeats with `--iterations 100000 --repeats 7`.
+
+For small scalar operations, Python-to-C++ boundary and data-conversion overhead can exceed the computation time. This does not establish that C++ is generally slower; batch-oriented native operations may amortize this overhead.
+
+The generated JSON report is stored locally at `reports/benchmarks/geometry-benchmark.json` and excluded from Git.
+
+Run benchmark tests with `.\.venv\Scripts\python.exe -m pytest tests/unit/test_geometry_benchmark.py -q`.
