@@ -1,4 +1,4 @@
-#include "buildsight/geometry.hpp"
+﻿#include "buildsight/geometry.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -81,4 +81,128 @@ double distance(
     );
 }
 
+
+void distance_batch(
+    const Point2D* first,
+    const Point2D* second,
+    double* results,
+    std::size_t count
+) {
+    if (count == 0) {
+        return;
+    }
+
+    if (first == nullptr || second == nullptr || results == nullptr) {
+        throw std::invalid_argument(
+            "Batch distance received a null pointer."
+        );
+    }
+
+    // Validate the entire batch before writing any results.
+    for (std::size_t index = 0; index < count; ++index) {
+        first[index].validate();
+        second[index].validate();
+    }
+
+    for (std::size_t index = 0; index < count; ++index) {
+        results[index] = std::hypot(
+            second[index].x - first[index].x,
+            second[index].y - first[index].y
+        );
+    }
+}
+
+void segment_length_batch(
+    const LineSegment2D* segments,
+    double* results,
+    std::size_t count
+) {
+    if (count == 0) {
+        return;
+    }
+
+    if (segments == nullptr || results == nullptr) {
+        throw std::invalid_argument(
+            "Batch segment length received a null pointer."
+        );
+    }
+
+    // Validate the entire batch before writing any results.
+    for (std::size_t index = 0; index < count; ++index) {
+        segments[index].validate();
+    }
+
+    for (std::size_t index = 0; index < count; ++index) {
+        results[index] = std::hypot(
+            segments[index].end.x - segments[index].start.x,
+            segments[index].end.y - segments[index].start.y
+        );
+    }
+}
+
+void rectangle_area_batch(
+    const Rectangle2D* rectangles,
+    double* results,
+    std::size_t count
+) {
+    if (count == 0) {
+        return;
+    }
+
+    if (rectangles == nullptr || results == nullptr) {
+        throw std::invalid_argument(
+            "Batch rectangle area received a null pointer."
+        );
+    }
+
+    // Validate the entire batch before writing any results.
+    for (std::size_t index = 0; index < count; ++index) {
+        rectangles[index].validate();
+    }
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const double width =
+            rectangles[index].maximum.x -
+            rectangles[index].minimum.x;
+
+        const double height =
+            rectangles[index].maximum.y -
+            rectangles[index].minimum.y;
+
+        results[index] = width * height;
+    }
+}
+
+void rectangle_perimeter_batch(
+    const Rectangle2D* rectangles,
+    double* results,
+    std::size_t count
+) {
+    if (count == 0) {
+        return;
+    }
+
+    if (rectangles == nullptr || results == nullptr) {
+        throw std::invalid_argument(
+            "Batch rectangle perimeter received a null pointer."
+        );
+    }
+
+    // Validate the entire batch before writing any results.
+    for (std::size_t index = 0; index < count; ++index) {
+        rectangles[index].validate();
+    }
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const double width =
+            rectangles[index].maximum.x -
+            rectangles[index].minimum.x;
+
+        const double height =
+            rectangles[index].maximum.y -
+            rectangles[index].minimum.y;
+
+        results[index] = 2.0 * (width + height);
+    }
+}
 }  // namespace buildsight::geometry

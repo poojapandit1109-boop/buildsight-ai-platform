@@ -2,6 +2,7 @@
 #include "buildsight/geometry.hpp"
 
 #include <stdexcept>
+#include <vector>
 
 namespace {
 
@@ -108,6 +109,153 @@ BSGeometryStatus bs_rectangle_perimeter(
         };
 
         *result = native_rectangle.perimeter();
+
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_geometry_distance_batch(
+    const BSPoint2D* first,
+    const BSPoint2D* second,
+    double* results,
+    size_t count
+) {
+    if (count == 0) {
+        return BS_GEOMETRY_OK;
+    }
+
+    if (first == nullptr || second == nullptr || results == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        std::vector<buildsight::geometry::Point2D> native_first;
+        std::vector<buildsight::geometry::Point2D> native_second;
+
+        native_first.reserve(count);
+        native_second.reserve(count);
+
+        for (size_t index = 0; index < count; ++index) {
+            native_first.push_back(convert_point(first[index]));
+            native_second.push_back(convert_point(second[index]));
+        }
+
+        buildsight::geometry::distance_batch(
+            native_first.data(),
+            native_second.data(),
+            results,
+            count
+        );
+
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_line_segment_length_batch(
+    const BSLineSegment2D* segments,
+    double* results,
+    size_t count
+) {
+    if (count == 0) {
+        return BS_GEOMETRY_OK;
+    }
+
+    if (segments == nullptr || results == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        std::vector<buildsight::geometry::LineSegment2D> native_segments;
+        native_segments.reserve(count);
+
+        for (size_t index = 0; index < count; ++index) {
+            native_segments.push_back({
+                convert_point(segments[index].start),
+                convert_point(segments[index].end)
+            });
+        }
+
+        buildsight::geometry::segment_length_batch(
+            native_segments.data(),
+            results,
+            count
+        );
+
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_rectangle_area_batch(
+    const BSRectangle2D* rectangles,
+    double* results,
+    size_t count
+) {
+    if (count == 0) {
+        return BS_GEOMETRY_OK;
+    }
+
+    if (rectangles == nullptr || results == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        std::vector<buildsight::geometry::Rectangle2D> native_rectangles;
+        native_rectangles.reserve(count);
+
+        for (size_t index = 0; index < count; ++index) {
+            native_rectangles.push_back({
+                convert_point(rectangles[index].minimum),
+                convert_point(rectangles[index].maximum)
+            });
+        }
+
+        buildsight::geometry::rectangle_area_batch(
+            native_rectangles.data(),
+            results,
+            count
+        );
+
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_rectangle_perimeter_batch(
+    const BSRectangle2D* rectangles,
+    double* results,
+    size_t count
+) {
+    if (count == 0) {
+        return BS_GEOMETRY_OK;
+    }
+
+    if (rectangles == nullptr || results == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        std::vector<buildsight::geometry::Rectangle2D> native_rectangles;
+        native_rectangles.reserve(count);
+
+        for (size_t index = 0; index < count; ++index) {
+            native_rectangles.push_back({
+                convert_point(rectangles[index].minimum),
+                convert_point(rectangles[index].maximum)
+            });
+        }
+
+        buildsight::geometry::rectangle_perimeter_batch(
+            native_rectangles.data(),
+            results,
+            count
+        );
 
         return BS_GEOMETRY_OK;
     } catch (...) {

@@ -1,4 +1,4 @@
-﻿import math
+import math
 from pathlib import Path
 
 import pytest
@@ -9,9 +9,13 @@ from buildsight.native_geometry import (
     Point2D,
     Rectangle2D,
     distance,
+    distance_batch,
     rectangle_area,
+    rectangle_area_batch,
     rectangle_perimeter,
+    rectangle_perimeter_batch,
     segment_length,
+    segment_length_batch,
 )
 
 _DLL_PATH = (
@@ -125,3 +129,118 @@ def test_python_geometry_models_are_immutable():
 
     with pytest.raises(AttributeError):
         point.x = 10.0
+
+
+def test_calculates_point_distances_in_batch():
+    first = [
+        Point2D(0.0, 0.0),
+        Point2D(1.0, 1.0),
+        Point2D(-3.0, -4.0),
+    ]
+    second = [
+        Point2D(3.0, 4.0),
+        Point2D(4.0, 5.0),
+        Point2D(0.0, 0.0),
+    ]
+
+    assert distance_batch(first, second) == pytest.approx(
+        [5.0, 5.0, 5.0]
+    )
+
+
+def test_rejects_mismatched_distance_batch_lengths():
+    with pytest.raises(ValueError, match="equal lengths"):
+        distance_batch(
+            [Point2D(0.0, 0.0)],
+            [
+                Point2D(3.0, 4.0),
+                Point2D(1.0, 1.0),
+            ],
+        )
+
+
+def test_calculates_segment_lengths_in_batch():
+    segments = [
+        LineSegment2D(Point2D(0.0, 0.0), Point2D(3.0, 4.0)),
+        LineSegment2D(Point2D(0.0, 0.0), Point2D(5.0, 12.0)),
+        LineSegment2D(Point2D(1.0, 1.0), Point2D(1.0, 4.0)),
+    ]
+
+    assert segment_length_batch(segments) == pytest.approx(
+        [5.0, 13.0, 3.0]
+    )
+
+
+def test_calculates_rectangle_areas_in_batch():
+    rectangles = [
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(10.0, 5.0)),
+        Rectangle2D(Point2D(-2.0, -3.0), Point2D(2.0, 3.0)),
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(7.0, 4.0)),
+    ]
+
+    assert rectangle_area_batch(rectangles) == pytest.approx(
+        [50.0, 24.0, 28.0]
+    )
+
+
+def test_calculates_rectangle_perimeters_in_batch():
+    rectangles = [
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(10.0, 5.0)),
+        Rectangle2D(Point2D(-2.0, -3.0), Point2D(2.0, 3.0)),
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(7.0, 4.0)),
+    ]
+
+    assert rectangle_perimeter_batch(rectangles) == pytest.approx(
+        [30.0, 20.0, 22.0]
+    )
+
+
+def test_all_batch_operations_accept_empty_inputs():
+    assert distance_batch([], []) == []
+    assert segment_length_batch([]) == []
+    assert rectangle_area_batch([]) == []
+    assert rectangle_perimeter_batch([]) == []
+
+
+def test_distance_batch_rejects_invalid_later_element():
+    with pytest.raises(ValueError, match="rejected the input"):
+        distance_batch(
+            [
+                Point2D(0.0, 0.0),
+                Point2D(math.nan, 1.0),
+            ],
+            [
+                Point2D(3.0, 4.0),
+                Point2D(2.0, 2.0),
+            ],
+        )
+
+
+def test_segment_length_batch_rejects_invalid_later_element():
+    segments = [
+        LineSegment2D(Point2D(0.0, 0.0), Point2D(3.0, 4.0)),
+        LineSegment2D(Point2D(2.0, 2.0), Point2D(2.0, 2.0)),
+    ]
+
+    with pytest.raises(ValueError, match="rejected the input"):
+        segment_length_batch(segments)
+
+
+def test_rectangle_area_batch_rejects_invalid_later_element():
+    rectangles = [
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(10.0, 5.0)),
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(0.0, 5.0)),
+    ]
+
+    with pytest.raises(ValueError, match="rejected the input"):
+        rectangle_area_batch(rectangles)
+
+
+def test_rectangle_perimeter_batch_rejects_invalid_later_element():
+    rectangles = [
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(10.0, 5.0)),
+        Rectangle2D(Point2D(0.0, 0.0), Point2D(0.0, 5.0)),
+    ]
+
+    with pytest.raises(ValueError, match="rejected the input"):
+        rectangle_perimeter_batch(rectangles)

@@ -1,8 +1,8 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import ctypes
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,6 +90,35 @@ def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
     ]
     library.bs_rectangle_perimeter.restype = ctypes.c_int
 
+    library.bs_geometry_distance_batch.argtypes = [
+        ctypes.POINTER(_BSPoint2D),
+        ctypes.POINTER(_BSPoint2D),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.c_size_t,
+    ]
+    library.bs_geometry_distance_batch.restype = ctypes.c_int
+
+    library.bs_line_segment_length_batch.argtypes = [
+        ctypes.POINTER(_BSLineSegment2D),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.c_size_t,
+    ]
+    library.bs_line_segment_length_batch.restype = ctypes.c_int
+
+    library.bs_rectangle_area_batch.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.c_size_t,
+    ]
+    library.bs_rectangle_area_batch.restype = ctypes.c_int
+
+    library.bs_rectangle_perimeter_batch.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.c_size_t,
+    ]
+    library.bs_rectangle_perimeter_batch.restype = ctypes.c_int
+
     return library
 
 
@@ -130,10 +159,25 @@ def _get_library() -> ctypes.CDLL:
     _library = _configure_library(library)
     return _library
 
+
 def _to_native_point(point: Point2D) -> _BSPoint2D:
     return _BSPoint2D(
         float(point.x),
         float(point.y),
+    )
+
+
+def _to_native_segment(segment: LineSegment2D) -> _BSLineSegment2D:
+    return _BSLineSegment2D(
+        _to_native_point(segment.start),
+        _to_native_point(segment.end),
+    )
+
+
+def _to_native_rectangle(rectangle: Rectangle2D) -> _BSRectangle2D:
+    return _BSRectangle2D(
+        _to_native_point(rectangle.minimum),
+        _to_native_point(rectangle.maximum),
     )
 
 
@@ -173,6 +217,29 @@ def _execute(
     return result.value
 
 
+def _execute_batch(
+    operation: str,
+    native_function: Callable,
+    native_inputs: object,
+) -> list[float]:
+    count = len(native_inputs)
+
+    if count == 0:
+        return []
+
+    results = (ctypes.c_double * count)()
+
+    status = native_function(
+        native_inputs,
+        results,
+        count,
+    )
+
+    _check_status(status, operation)
+
+    return list(results)
+
+
 def distance(first: Point2D, second: Point2D) -> float:
     native_first = _to_native_point(first)
     native_second = _to_native_point(second)
@@ -188,10 +255,7 @@ def distance(first: Point2D, second: Point2D) -> float:
 
 
 def segment_length(segment: LineSegment2D) -> float:
-    native_segment = _BSLineSegment2D(
-        _to_native_point(segment.start),
-        _to_native_point(segment.end),
-    )
+    native_segment = _to_native_segment(segment)
 
     library = _get_library()
 
@@ -203,10 +267,7 @@ def segment_length(segment: LineSegment2D) -> float:
 
 
 def rectangle_area(rectangle: Rectangle2D) -> float:
-    native_rectangle = _BSRectangle2D(
-        _to_native_point(rectangle.minimum),
-        _to_native_point(rectangle.maximum),
-    )
+    native_rectangle = _to_native_rectangle(rectangle)
 
     library = _get_library()
 
@@ -218,10 +279,7 @@ def rectangle_area(rectangle: Rectangle2D) -> float:
 
 
 def rectangle_perimeter(rectangle: Rectangle2D) -> float:
-    native_rectangle = _BSRectangle2D(
-        _to_native_point(rectangle.minimum),
-        _to_native_point(rectangle.maximum),
-    )
+    native_rectangle = _to_native_rectangle(rectangle)
 
     library = _get_library()
 
@@ -229,4 +287,98 @@ def rectangle_perimeter(rectangle: Rectangle2D) -> float:
         "rectangle perimeter",
         library.bs_rectangle_perimeter,
         ctypes.byref(native_rectangle),
+    )
+
+
+def distance_batch(
+    first: Sequence[Point2D],
+    second: Sequence[Point2D],
+) -> list[float]:
+    if len(first) != len(second):
+        raise ValueError(
+            "Distance batch inputs must have equal lengths."
+        )
+
+    count = len(first)
+    if count == 0:
+        return []
+
+    native_first = (_BSPoint2D * count)(
+        *(_to_native_point(point) for point in first)
+    )
+    native_second = (_BSPoint2D * count)(
+        *(_to_native_point(point) for point in second)
+    )
+
+    library = _get_library()
+    results = (ctypes.c_double * count)()
+
+    status = library.bs_geometry_distance_batch(
+        native_first,
+        native_second,
+        results,
+        count,
+    )
+
+    _check_status(status, "point distance batch")
+    return list(results)
+
+
+def segment_length_batch(
+    segments: Sequence[LineSegment2D],
+) -> list[float]:
+    count = len(segments)
+    if count == 0:
+        return []
+
+    native_segments = (_BSLineSegment2D * count)(
+        *(_to_native_segment(segment) for segment in segments)
+    )
+
+    library = _get_library()
+
+    return _execute_batch(
+        "line segment length batch",
+        library.bs_line_segment_length_batch,
+        native_segments,
+    )
+
+
+def rectangle_area_batch(
+    rectangles: Sequence[Rectangle2D],
+) -> list[float]:
+    count = len(rectangles)
+    if count == 0:
+        return []
+
+    native_rectangles = (_BSRectangle2D * count)(
+        *(_to_native_rectangle(rectangle) for rectangle in rectangles)
+    )
+
+    library = _get_library()
+
+    return _execute_batch(
+        "rectangle area batch",
+        library.bs_rectangle_area_batch,
+        native_rectangles,
+    )
+
+
+def rectangle_perimeter_batch(
+    rectangles: Sequence[Rectangle2D],
+) -> list[float]:
+    count = len(rectangles)
+    if count == 0:
+        return []
+
+    native_rectangles = (_BSRectangle2D * count)(
+        *(_to_native_rectangle(rectangle) for rectangle in rectangles)
+    )
+
+    library = _get_library()
+
+    return _execute_batch(
+        "rectangle perimeter batch",
+        library.bs_rectangle_perimeter_batch,
+        native_rectangles,
     )

@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 
+#include <cstddef>
 #include <stdexcept>
 
 namespace buildsight::geometry {
@@ -35,6 +36,31 @@ struct Rectangle2D {
 [[nodiscard]] double distance(
     const Point2D& first,
     const Point2D& second
+);
+
+void distance_batch(
+    const Point2D* first,
+    const Point2D* second,
+    double* results,
+    std::size_t count
+);
+
+void segment_length_batch(
+    const LineSegment2D* segments,
+    double* results,
+    std::size_t count
+);
+
+void rectangle_area_batch(
+    const Rectangle2D* rectangles,
+    double* results,
+    std::size_t count
+);
+
+void rectangle_perimeter_batch(
+    const Rectangle2D* rectangles,
+    double* results,
+    std::size_t count
 );
 
 }  // namespace buildsight::geometry

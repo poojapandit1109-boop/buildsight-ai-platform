@@ -1,4 +1,6 @@
-﻿#pragma once
+#pragma once
+
+#include <stddef.h>
 
 #ifdef _WIN32
     #ifdef BUILDSIGHT_GEOMETRY_EXPORTS
@@ -54,6 +56,31 @@ BS_GEOMETRY_API BSGeometryStatus bs_rectangle_area(
 BS_GEOMETRY_API BSGeometryStatus bs_rectangle_perimeter(
     const BSRectangle2D* rectangle,
     double* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_geometry_distance_batch(
+    const BSPoint2D* first,
+    const BSPoint2D* second,
+    double* results,
+    size_t count
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_line_segment_length_batch(
+    const BSLineSegment2D* segments,
+    double* results,
+    size_t count
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_rectangle_area_batch(
+    const BSRectangle2D* rectangles,
+    double* results,
+    size_t count
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_rectangle_perimeter_batch(
+    const BSRectangle2D* rectangles,
+    double* results,
+    size_t count
 );
 
 #ifdef __cplusplus
