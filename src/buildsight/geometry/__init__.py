@@ -26,8 +26,17 @@ from buildsight.geometry.measurement_engine import (
     measure_rectangle_area,
     measure_rectangle_perimeter,
 )
+from buildsight.geometry.model_3d import (
+    BuildingElement3D,
+    BuildingModel3D,
+    Geometry3DUnit,
+    Mesh3D,
+    Point3D,
+)
 
 __all__ = [
+    "BuildingElement3D",
+    "BuildingModel3D",
     "ConstructionElement",
     "ConstructionElementCollection",
     "ConstructionElementMeasurement",
@@ -37,12 +46,15 @@ __all__ = [
     "ConstructionMeasurementError",
     "ConstructionMeasurementResult",
     "DrawingSpaceMeasurement",
+    "Geometry3DUnit",
     "GeometryAssociation",
     "GeometryAssociationError",
     "GeometryAssociationResult",
     "MeasurementError",
     "MeasurementRecord",
     "MeasurementType",
+    "Mesh3D",
+    "Point3D",
     "associate_construction_elements",
     "measure_construction_elements",
     "measure_length",
