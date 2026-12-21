@@ -221,3 +221,88 @@ def test_empty_candidate_result_is_consistent():
 
     assert response.candidate_count == 0
     assert response.candidate_count == len(response.candidates)
+
+
+def test_accepts_line_at_exact_minimum_length():
+    request = DrawingComponentDetectionRequest(
+        page_number=1,
+        geometries=[
+            {
+                "geometry_type": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": 100,
+                "y2": 0,
+            }
+        ],
+        minimum_wall_axis_length=100,
+    )
+
+    response = detect_drawing_components(request)
+
+    assert response.candidate_count == 1
+    assert response.candidates[0].length == pytest.approx(100.0)
+
+
+def test_accepts_line_at_exact_angle_tolerance():
+    request = DrawingComponentDetectionRequest(
+        page_number=1,
+        geometries=[
+            {
+                "geometry_type": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": 200,
+                "y2": 200,
+            }
+        ],
+        minimum_wall_axis_length=100,
+        line_angle_tolerance_degrees=45,
+    )
+
+    response = detect_drawing_components(request)
+
+    assert response.candidate_count == 1
+    assert response.candidates[0].orientation == "horizontal"
+
+
+def test_accepts_rectangle_at_exact_minimum_area():
+    request = DrawingComponentDetectionRequest(
+        page_number=1,
+        geometries=[
+            {
+                "geometry_type": "rectangle",
+                "x1": 0,
+                "y1": 0,
+                "x2": 10,
+                "y2": 10,
+            }
+        ],
+        minimum_rectangle_area=100,
+    )
+
+    response = detect_drawing_components(request)
+
+    assert response.candidate_count == 1
+    assert response.candidates[0].area == pytest.approx(100.0)
+
+
+def test_supports_tall_rectangular_feature():
+    request = DrawingComponentDetectionRequest(
+        page_number=1,
+        geometries=[
+            {
+                "geometry_type": "rectangle",
+                "x1": 0,
+                "y1": 0,
+                "x2": 10,
+                "y2": 20,
+            }
+        ],
+        minimum_rectangle_area=100,
+    )
+
+    response = detect_drawing_components(request)
+
+    assert response.candidate_count == 1
+    assert response.candidates[0].aspect_ratio == pytest.approx(0.5)
