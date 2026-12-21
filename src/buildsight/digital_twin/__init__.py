@@ -15,6 +15,10 @@ from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
 )
+from buildsight.digital_twin.snapshot import (
+    DigitalTwinSnapshot,
+    create_digital_twin_snapshot,
+)
 from buildsight.digital_twin.wall_bim import (
     WallBIMGenerationRequest,
     WallBIMGenerationResult,
@@ -26,6 +30,7 @@ __all__ = [
     "BuildingElementPlacement",
     "BuildingSpatialBounds",
     "BuildingSpatialValidationReport",
+    "DigitalTwinSnapshot",
     "ElementBoundingBox3D",
     "SpatialFindingCode",
     "SpatialFindingSeverity",
@@ -33,6 +38,7 @@ __all__ = [
     "WallBIMGenerationRequest",
     "WallBIMGenerationResult",
     "assemble_building_model",
+    "create_digital_twin_snapshot",
     "generate_wall_bim_element",
     "place_building_element",
     "validate_building_spatial",
