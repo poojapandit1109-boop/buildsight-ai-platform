@@ -119,6 +119,35 @@ def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
     ]
     library.bs_rectangle_perimeter_batch.restype = ctypes.c_int
 
+    library.bs_collection_bounds.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.c_size_t,
+        ctypes.POINTER(_BSRectangle2D),
+    ]
+    library.bs_collection_bounds.restype = ctypes.c_int
+
+    library.bs_point_in_rectangle.argtypes = [
+        ctypes.POINTER(_BSPoint2D),
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    library.bs_point_in_rectangle.restype = ctypes.c_int
+
+    library.bs_rectangles_intersect.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    library.bs_rectangles_intersect.restype = ctypes.c_int
+
+    library.bs_point_in_rectangle_batch.argtypes = [
+        ctypes.POINTER(_BSPoint2D),
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.c_size_t,
+    ]
+    library.bs_point_in_rectangle_batch.restype = ctypes.c_int
+
     return library
 
 
@@ -382,3 +411,103 @@ def rectangle_perimeter_batch(
         library.bs_rectangle_perimeter_batch,
         native_rectangles,
     )
+
+
+def collection_bounds(
+    rectangles: Sequence[Rectangle2D],
+) -> Rectangle2D:
+    count = len(rectangles)
+
+    if count == 0:
+        raise ValueError("Rectangle collection must not be empty.")
+
+    native_rectangles = (_BSRectangle2D * count)(
+        *(_to_native_rectangle(rectangle) for rectangle in rectangles)
+    )
+
+    library = _get_library()
+    result = _BSRectangle2D()
+
+    status = library.bs_collection_bounds(
+        native_rectangles,
+        count,
+        ctypes.byref(result),
+    )
+
+    _check_status(status, "collection bounds")
+
+    return Rectangle2D(
+        minimum=Point2D(result.minimum.x, result.minimum.y),
+        maximum=Point2D(result.maximum.x, result.maximum.y),
+    )
+
+
+def point_in_rectangle(
+    point: Point2D,
+    rectangle: Rectangle2D,
+) -> bool:
+    native_point = _to_native_point(point)
+    native_rectangle = _to_native_rectangle(rectangle)
+    result = ctypes.c_int(0)
+
+    library = _get_library()
+
+    status = library.bs_point_in_rectangle(
+        ctypes.byref(native_point),
+        ctypes.byref(native_rectangle),
+        ctypes.byref(result),
+    )
+
+    _check_status(status, "point in rectangle")
+
+    return bool(result.value)
+
+
+def rectangles_intersect(
+    first: Rectangle2D,
+    second: Rectangle2D,
+) -> bool:
+    native_first = _to_native_rectangle(first)
+    native_second = _to_native_rectangle(second)
+    result = ctypes.c_int(0)
+
+    library = _get_library()
+
+    status = library.bs_rectangles_intersect(
+        ctypes.byref(native_first),
+        ctypes.byref(native_second),
+        ctypes.byref(result),
+    )
+
+    _check_status(status, "rectangle intersection")
+
+    return bool(result.value)
+
+
+def point_in_rectangle_batch(
+    points: Sequence[Point2D],
+    rectangle: Rectangle2D,
+) -> list[bool]:
+    count = len(points)
+
+    if count == 0:
+        return []
+
+    native_points = (_BSPoint2D * count)(
+        *(_to_native_point(point) for point in points)
+    )
+    native_rectangle = _to_native_rectangle(rectangle)
+    results = (ctypes.c_int * count)()
+
+    library = _get_library()
+
+    status = library.bs_point_in_rectangle_batch(
+        native_points,
+        ctypes.byref(native_rectangle),
+        results,
+        count,
+    )
+
+    _check_status(status, "point in rectangle batch")
+
+    return [bool(result) for result in results]

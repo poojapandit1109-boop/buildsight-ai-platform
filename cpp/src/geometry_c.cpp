@@ -1,6 +1,7 @@
-﻿#include "buildsight/geometry_c.h"
+#include "buildsight/geometry_c.h"
 #include "buildsight/geometry.hpp"
 
+#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -263,4 +264,143 @@ BSGeometryStatus bs_rectangle_perimeter_batch(
     }
 }
 
+BSGeometryStatus bs_collection_bounds(
+    const BSRectangle2D* rectangles,
+    size_t count,
+    BSRectangle2D* result
+) {
+    if (rectangles == nullptr || result == nullptr || count == 0) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        std::vector<buildsight::geometry::Rectangle2D> native;
+        native.reserve(count);
+
+        for (size_t i = 0; i < count; ++i) {
+            native.push_back({
+                convert_point(rectangles[i].minimum),
+                convert_point(rectangles[i].maximum)
+            });
+        }
+
+        const auto bounds = buildsight::geometry::collection_bounds(
+            native.data(), count
+        );
+
+        *result = {
+            {bounds.minimum.x, bounds.minimum.y},
+            {bounds.maximum.x, bounds.maximum.y}
+        };
+
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_point_in_rectangle(
+    const BSPoint2D* point,
+    const BSRectangle2D* rectangle,
+    int* result
+) {
+    if (point == nullptr || rectangle == nullptr || result == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        const buildsight::geometry::Rectangle2D native_rectangle{
+            convert_point(rectangle->minimum),
+            convert_point(rectangle->maximum)
+        };
+
+        const bool inside = buildsight::geometry::point_in_rectangle(
+            convert_point(*point), native_rectangle
+        );
+
+        *result = inside ? 1 : 0;
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_rectangles_intersect(
+    const BSRectangle2D* first,
+    const BSRectangle2D* second,
+    int* result
+) {
+    if (first == nullptr || second == nullptr || result == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        const buildsight::geometry::Rectangle2D native_first{
+            convert_point(first->minimum),
+            convert_point(first->maximum)
+        };
+
+        const buildsight::geometry::Rectangle2D native_second{
+            convert_point(second->minimum),
+            convert_point(second->maximum)
+        };
+
+        const bool intersects = buildsight::geometry::rectangles_intersect(
+            native_first, native_second
+        );
+
+        *result = intersects ? 1 : 0;
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
+
+BSGeometryStatus bs_point_in_rectangle_batch(
+    const BSPoint2D* points,
+    const BSRectangle2D* rectangle,
+    int* results,
+    size_t count
+) {
+    if (count == 0) {
+        return BS_GEOMETRY_OK;
+    }
+
+    if (points == nullptr || rectangle == nullptr || results == nullptr) {
+        return BS_GEOMETRY_INVALID_ARGUMENT;
+    }
+
+    try {
+        const buildsight::geometry::Rectangle2D native_rectangle{
+            convert_point(rectangle->minimum),
+            convert_point(rectangle->maximum)
+        };
+
+        std::vector<buildsight::geometry::Point2D> native_points;
+        native_points.reserve(count);
+
+        for (size_t i = 0; i < count; ++i) {
+            native_points.push_back(convert_point(points[i]));
+        }
+
+        // Use temporary storage so failures never partially
+        // modify the caller's output buffer.
+        auto native_results = std::make_unique<bool[]>(count);
+
+        buildsight::geometry::point_in_rectangle_batch(
+            native_points.data(),
+            native_rectangle,
+            native_results.get(),
+            count
+        );
+
+        for (size_t i = 0; i < count; ++i) {
+            results[i] = native_results[i] ? 1 : 0;
+        }
+
+        return BS_GEOMETRY_OK;
+    } catch (...) {
+        return translate_exception();
+    }
+}
 }  // extern "C"

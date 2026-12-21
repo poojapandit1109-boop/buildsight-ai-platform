@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <cstddef>
 #include <stdexcept>
@@ -38,6 +38,20 @@ struct Rectangle2D {
     const Point2D& second
 );
 
+[[nodiscard]] bool point_in_rectangle(
+    const Point2D& point,
+    const Rectangle2D& rectangle
+);
+[[nodiscard]] bool rectangles_intersect(
+    const Rectangle2D& first,
+    const Rectangle2D& second
+);
+void point_in_rectangle_batch(
+    const Point2D* points,
+    const Rectangle2D& rectangle,
+    bool* results,
+    std::size_t count
+);
 void distance_batch(
     const Point2D* first,
     const Point2D* second,
@@ -63,4 +77,8 @@ void rectangle_perimeter_batch(
     std::size_t count
 );
 
+[[nodiscard]] Rectangle2D collection_bounds(
+    const Rectangle2D* rectangles,
+    std::size_t count
+);
 }  // namespace buildsight::geometry

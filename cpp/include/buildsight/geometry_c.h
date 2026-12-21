@@ -83,6 +83,32 @@ BS_GEOMETRY_API BSGeometryStatus bs_rectangle_perimeter_batch(
     size_t count
 );
 
+/* Spatial queries. Boolean outputs are 0 or 1. */
+
+BS_GEOMETRY_API BSGeometryStatus bs_collection_bounds(
+    const BSRectangle2D* rectangles,
+    size_t count,
+    BSRectangle2D* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_point_in_rectangle(
+    const BSPoint2D* point,
+    const BSRectangle2D* rectangle,
+    int* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_rectangles_intersect(
+    const BSRectangle2D* first,
+    const BSRectangle2D* second,
+    int* result
+);
+
+BS_GEOMETRY_API BSGeometryStatus bs_point_in_rectangle_batch(
+    const BSPoint2D* points,
+    const BSRectangle2D* rectangle,
+    int* results,
+    size_t count
+);
 #ifdef __cplusplus
 }
 #endif

@@ -122,3 +122,43 @@ The benchmark compares scalar and batch calls at sizes 1, 10, 100, 1,000, and 10
 In the latest development-machine run, batch speedups were approximately 1.35x at 10 items, 1.57x-1.62x at 100 items, and 1.47x-1.71x at 1,000 items. At 10,000 items, results were near parity (0.99x-1.21x). At one item, scalar calls were faster. Results depend on the environment and workload.
 
 The JSON report is saved to reports/benchmarks/geometry-batch-benchmark.json, which is excluded from Git. Run tests with: .\.venv\Scripts\python.exe -m pytest tests/unit/test_geometry_batch_benchmark.py -q
+
+## Spatial Geometry Operations
+
+The native C++20 geometry engine supports collection bounds, point-in-rectangle queries, rectangle intersection, and batch point containment through its C API and Python ctypes wrapper.
+
+Rectangle boundaries are inclusive for containment. Edge and corner contact count as rectangle intersections. Empty point batches return empty lists; empty collections are rejected by collection bounds.
+
+### Python API
+
+The functions `collection_bounds`, `point_in_rectangle`, `rectangles_intersect`, and `point_in_rectangle_batch` are exposed in `src/buildsight/native_geometry.py`.
+
+### Spatial Benchmark
+
+Run the benchmark from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.geometry_spatial_benchmark
+```
+
+The benchmark validates collection bounds and rectangle intersections against reference calculations, and compares scalar with batch point containment.
+
+### Observed Spatial Performance
+
+| Points | Batch speedup |
+|---:|---:|
+| 1 | 0.60x |
+| 10 | 2.54x |
+| 100 | 3.42x |
+| 1,000 | 3.49x |
+| 10,000 | 2.74x |
+
+These are development-machine measurements, not universal guarantees. Scalar execution was faster for one point; larger workloads benefited from batching.
+
+The JSON report is stored at `reports/benchmarks/geometry-spatial-benchmark.json` and excluded from Git.
+
+Run the benchmark tests:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/unit/test_geometry_spatial_benchmark.py -q
+```

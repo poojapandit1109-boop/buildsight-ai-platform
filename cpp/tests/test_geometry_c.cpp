@@ -488,6 +488,342 @@ int main() {
         atomic_perimeter_results[1] == -402.0
     );
 
+    // Spatial query C API tests
+
+    // Collection bounds
+    const BSRectangle2D spatial_rectangles[]{
+        {{-2.0, -3.0}, {4.0, 6.0}},
+        {{1.0, 2.0}, {12.0, 9.0}}
+    };
+
+    BSRectangle2D bounds{
+        {-100.0, -100.0},
+        {-90.0, -90.0}
+    };
+
+    status = bs_collection_bounds(
+        spatial_rectangles, 2, &bounds
+    );
+
+    check(
+        "Calculates collection bounds",
+        status == BS_GEOMETRY_OK &&
+        approximately_equal(bounds.minimum.x, -2.0) &&
+        approximately_equal(bounds.minimum.y, -3.0) &&
+        approximately_equal(bounds.maximum.x, 12.0) &&
+        approximately_equal(bounds.maximum.y, 9.0)
+    );
+
+    status = bs_collection_bounds(
+        spatial_rectangles, 1, &bounds
+    );
+
+    check(
+        "Calculates single rectangle bounds",
+        status == BS_GEOMETRY_OK &&
+        approximately_equal(bounds.minimum.x, -2.0) &&
+        approximately_equal(bounds.maximum.y, 6.0)
+    );
+
+    status = bs_collection_bounds(
+        spatial_rectangles, 0, &bounds
+    );
+
+    check(
+        "Bounds rejects empty collection",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_collection_bounds(nullptr, 2, &bounds);
+
+    check(
+        "Bounds rejects null input",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_collection_bounds(
+        spatial_rectangles, 2, nullptr
+    );
+
+    check(
+        "Bounds rejects null output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    bounds = {{-100.0, -100.0}, {-90.0, -90.0}};
+
+    status = bs_collection_bounds(
+        invalid_rectangles, 2, &bounds
+    );
+
+    check(
+        "Bounds failure preserves output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT &&
+        bounds.minimum.x == -100.0 &&
+        bounds.minimum.y == -100.0 &&
+        bounds.maximum.x == -90.0 &&
+        bounds.maximum.y == -90.0
+    );
+
+    // Point containment
+    const BSPoint2D interior{5.0, 2.0};
+    const BSPoint2D corner{10.0, 5.0};
+    const BSPoint2D exterior{11.0, 2.0};
+
+    int spatial_result = -1;
+
+    status = bs_point_in_rectangle(
+        &interior, &rectangle, &spatial_result
+    );
+
+    check(
+        "Point inside rectangle",
+        status == BS_GEOMETRY_OK && spatial_result == 1
+    );
+
+    status = bs_point_in_rectangle(
+        &corner, &rectangle, &spatial_result
+    );
+
+    check(
+        "Point on corner is inside",
+        status == BS_GEOMETRY_OK && spatial_result == 1
+    );
+
+    status = bs_point_in_rectangle(
+        &exterior, &rectangle, &spatial_result
+    );
+
+    check(
+        "Point outside rectangle",
+        status == BS_GEOMETRY_OK && spatial_result == 0
+    );
+
+    status = bs_point_in_rectangle(
+        nullptr, &rectangle, &spatial_result
+    );
+
+    check(
+        "Point query rejects null point",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_point_in_rectangle(
+        &interior, nullptr, &spatial_result
+    );
+
+    check(
+        "Point query rejects null rectangle",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_point_in_rectangle(
+        &interior, &rectangle, nullptr
+    );
+
+    check(
+        "Point query rejects null output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    spatial_result = -7;
+
+    status = bs_point_in_rectangle(
+        &invalid_point, &rectangle, &spatial_result
+    );
+
+    check(
+        "Invalid point preserves output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT &&
+        spatial_result == -7
+    );
+
+    status = bs_point_in_rectangle(
+        &interior, &invalid_rectangle, &spatial_result
+    );
+
+    check(
+        "Point query rejects invalid rectangle",
+        status == BS_GEOMETRY_INVALID_ARGUMENT &&
+        spatial_result == -7
+    );
+
+    // Rectangle intersection
+    const BSRectangle2D overlapping{
+        {5.0, 2.0}, {15.0, 8.0}
+    };
+
+    const BSRectangle2D touching{
+        {10.0, 0.0}, {15.0, 5.0}
+    };
+
+    const BSRectangle2D touching_corner{
+        {10.0, 5.0}, {15.0, 10.0}
+    };
+
+    const BSRectangle2D separated{
+        {11.0, 0.0}, {15.0, 5.0}
+    };
+
+    status = bs_rectangles_intersect(
+        &rectangle, &overlapping, &spatial_result
+    );
+
+    check(
+        "Overlapping rectangles intersect",
+        status == BS_GEOMETRY_OK && spatial_result == 1
+    );
+
+    status = bs_rectangles_intersect(
+        &rectangle, &touching, &spatial_result
+    );
+
+    check(
+        "Touching edges intersect",
+        status == BS_GEOMETRY_OK && spatial_result == 1
+    );
+
+    status = bs_rectangles_intersect(
+        &rectangle, &touching_corner, &spatial_result
+    );
+
+    check(
+        "Touching corners intersect",
+        status == BS_GEOMETRY_OK && spatial_result == 1
+    );
+
+    status = bs_rectangles_intersect(
+        &rectangle, &separated, &spatial_result
+    );
+
+    check(
+        "Separated rectangles do not intersect",
+        status == BS_GEOMETRY_OK && spatial_result == 0
+    );
+
+    status = bs_rectangles_intersect(
+        nullptr, &rectangle, &spatial_result
+    );
+
+    check(
+        "Intersection rejects null input",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_rectangles_intersect(
+        &rectangle, &overlapping, nullptr
+    );
+
+    check(
+        "Intersection rejects null output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    spatial_result = -7;
+
+    status = bs_rectangles_intersect(
+        &rectangle, &invalid_rectangle, &spatial_result
+    );
+
+    check(
+        "Invalid intersection preserves output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT &&
+        spatial_result == -7
+    );
+
+    // Batch point queries
+    const BSPoint2D spatial_points[]{
+        {5.0, 2.0},
+        {0.0, 0.0},
+        {10.0, 5.0},
+        {11.0, 2.0}
+    };
+
+    int spatial_results[]{-1, -1, -1, -1};
+
+    status = bs_point_in_rectangle_batch(
+        spatial_points, &rectangle, spatial_results, 4
+    );
+
+    check(
+        "Batch filters points and includes boundaries",
+        status == BS_GEOMETRY_OK &&
+        spatial_results[0] == 1 &&
+        spatial_results[1] == 1 &&
+        spatial_results[2] == 1 &&
+        spatial_results[3] == 0
+    );
+
+    status = bs_point_in_rectangle_batch(
+        nullptr, nullptr, nullptr, 0
+    );
+
+    check(
+        "Spatial batch accepts empty input",
+        status == BS_GEOMETRY_OK
+    );
+
+    status = bs_point_in_rectangle_batch(
+        nullptr, &rectangle, spatial_results, 4
+    );
+
+    check(
+        "Spatial batch rejects null points",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_point_in_rectangle_batch(
+        spatial_points, nullptr, spatial_results, 4
+    );
+
+    check(
+        "Spatial batch rejects null rectangle",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    status = bs_point_in_rectangle_batch(
+        spatial_points, &rectangle, nullptr, 4
+    );
+
+    check(
+        "Spatial batch rejects null output",
+        status == BS_GEOMETRY_INVALID_ARGUMENT
+    );
+
+    const BSPoint2D invalid_spatial_points[]{
+        {5.0, 2.0},
+        {NAN, 0.0}
+    };
+
+    int atomic_spatial_results[]{-11, -12};
+
+    status = bs_point_in_rectangle_batch(
+        invalid_spatial_points,
+        &rectangle,
+        atomic_spatial_results,
+        2
+    );
+
+    check(
+        "Spatial batch invalid later point is atomic",
+        status == BS_GEOMETRY_INVALID_ARGUMENT &&
+        atomic_spatial_results[0] == -11 &&
+        atomic_spatial_results[1] == -12
+    );
+
+    status = bs_point_in_rectangle_batch(
+        spatial_points,
+        &invalid_rectangle,
+        atomic_spatial_results,
+        2
+    );
+
+    check(
+        "Spatial batch invalid rectangle is atomic",
+        status == BS_GEOMETRY_INVALID_ARGUMENT &&
+        atomic_spatial_results[0] == -11 &&
+        atomic_spatial_results[1] == -12
+    );
     std::cout << "\n====================================\n";
     std::cout << "Passed: " << passed << '\n';
     std::cout << "Failed: " << failed << '\n';

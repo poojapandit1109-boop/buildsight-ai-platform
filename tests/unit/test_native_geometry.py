@@ -244,3 +244,33 @@ def test_rectangle_perimeter_batch_rejects_invalid_later_element():
 
     with pytest.raises(ValueError, match="rejected the input"):
         rectangle_perimeter_batch(rectangles)
+
+def test_check_status_accepts_success():
+    native_geometry._check_status(
+        native_geometry.BS_GEOMETRY_OK,
+        "test operation",
+    )
+
+
+def test_check_status_rejects_invalid_argument():
+    with pytest.raises(ValueError, match="rejected the input"):
+        native_geometry._check_status(
+            native_geometry.BS_GEOMETRY_INVALID_ARGUMENT,
+            "test operation",
+        )
+
+
+def test_check_status_rejects_internal_error():
+    with pytest.raises(RuntimeError, match="internal error"):
+        native_geometry._check_status(
+            native_geometry.BS_GEOMETRY_INTERNAL_ERROR,
+            "test operation",
+        )
+
+
+def test_check_status_rejects_unknown_status():
+    with pytest.raises(RuntimeError, match="unknown status 99"):
+        native_geometry._check_status(
+            99,
+            "test operation",
+        )
