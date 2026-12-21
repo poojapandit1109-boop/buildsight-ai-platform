@@ -5,6 +5,13 @@ from buildsight.geometry.construction_elements import (
     ConstructionElementType,
     ConstructionGeometryType,
 )
+from buildsight.geometry.construction_measurements import (
+    ConstructionElementMeasurement,
+    ConstructionMeasurementError,
+    ConstructionMeasurementResult,
+    DrawingSpaceMeasurement,
+    measure_construction_elements,
+)
 from buildsight.geometry.geometry_association import (
     GeometryAssociation,
     GeometryAssociationError,
@@ -23,9 +30,13 @@ from buildsight.geometry.measurement_engine import (
 __all__ = [
     "ConstructionElement",
     "ConstructionElementCollection",
+    "ConstructionElementMeasurement",
     "ConstructionElementSource",
     "ConstructionElementType",
     "ConstructionGeometryType",
+    "ConstructionMeasurementError",
+    "ConstructionMeasurementResult",
+    "DrawingSpaceMeasurement",
     "GeometryAssociation",
     "GeometryAssociationError",
     "GeometryAssociationResult",
@@ -33,6 +44,7 @@ __all__ = [
     "MeasurementRecord",
     "MeasurementType",
     "associate_construction_elements",
+    "measure_construction_elements",
     "measure_length",
     "measure_rectangle_area",
     "measure_rectangle_perimeter",
