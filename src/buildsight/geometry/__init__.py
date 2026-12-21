@@ -1,3 +1,10 @@
+from buildsight.geometry.construction_elements import (
+    ConstructionElement,
+    ConstructionElementCollection,
+    ConstructionElementSource,
+    ConstructionElementType,
+    ConstructionGeometryType,
+)
 from buildsight.geometry.measurement_engine import (
     MeasurementError,
     MeasurementRecord,
@@ -8,6 +15,11 @@ from buildsight.geometry.measurement_engine import (
 )
 
 __all__ = [
+    "ConstructionElement",
+    "ConstructionElementCollection",
+    "ConstructionElementSource",
+    "ConstructionElementType",
+    "ConstructionGeometryType",
     "MeasurementError",
     "MeasurementRecord",
     "MeasurementType",
