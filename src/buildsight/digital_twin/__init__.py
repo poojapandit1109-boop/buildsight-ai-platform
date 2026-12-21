@@ -21,6 +21,15 @@ from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
 )
+from buildsight.digital_twin.navigation import (
+    get_child_snapshots,
+    get_latest_snapshot,
+    get_latest_snapshot_on_branch,
+    get_parent_snapshot,
+    get_root_snapshot,
+    get_snapshot,
+    get_snapshot_lineage,
+)
 from buildsight.digital_twin.snapshot import (
     DigitalTwinSnapshot,
     create_digital_twin_snapshot,
@@ -60,4 +69,11 @@ __all__ = [
     "generate_wall_bim_element",
     "place_building_element",
     "validate_building_spatial",
+    "get_child_snapshots",
+    "get_latest_snapshot",
+    "get_latest_snapshot_on_branch",
+    "get_parent_snapshot",
+    "get_root_snapshot",
+    "get_snapshot",
+    "get_snapshot_lineage",
 ]
