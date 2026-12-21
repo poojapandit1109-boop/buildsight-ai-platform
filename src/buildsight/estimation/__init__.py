@@ -1,5 +1,14 @@
 """Quantity takeoff and construction estimation utilities."""
 
+from buildsight.estimation.cost_estimation import (
+    CostAggregate,
+    CostCategory,
+    CostEstimateReport,
+    CostLineItem,
+    MaterialCostRule,
+    ResourceCostRule,
+    calculate_cost_estimate,
+)
 from buildsight.estimation.material_quantities import (
     ElementMaterialQuantity,
     MaterialQuantityAggregate,
@@ -36,4 +45,11 @@ __all__ = [
     "MaterialQuantityReport",
     "MaterialQuantityRule",
     "calculate_material_quantities",
+    "CostAggregate",
+    "CostCategory",
+    "CostEstimateReport",
+    "CostLineItem",
+    "MaterialCostRule",
+    "ResourceCostRule",
+    "calculate_cost_estimate",
 ]
