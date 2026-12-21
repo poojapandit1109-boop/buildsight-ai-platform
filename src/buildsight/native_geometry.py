@@ -28,6 +28,13 @@ class _BSRectangle2D(ctypes.Structure):
     ]
 
 
+class _BSSpatialIndex(ctypes.Structure):
+    pass
+
+
+_BSSpatialIndexPointer = ctypes.POINTER(_BSSpatialIndex)
+
+
 @dataclass(frozen=True, slots=True)
 class Point2D:
     x: float
@@ -53,12 +60,7 @@ BS_GEOMETRY_INTERNAL_ERROR = 2
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-_DEFAULT_LIBRARY_PATH = (
-    _PROJECT_ROOT
-    / "cpp"
-    / "build"
-    / "buildsight_geometry.dll"
-)
+_DEFAULT_LIBRARY_PATH = _PROJECT_ROOT / "cpp" / "build" / "buildsight_geometry.dll"
 
 _library: ctypes.CDLL | None = None
 _dll_directory_handle = None
@@ -148,6 +150,50 @@ def _configure_library(library: ctypes.CDLL) -> ctypes.CDLL:
     ]
     library.bs_point_in_rectangle_batch.restype = ctypes.c_int
 
+    library.bs_spatial_index_create.argtypes = [
+        ctypes.POINTER(_BSRectangle2D),
+        ctypes.c_size_t,
+        ctypes.c_size_t,
+        ctypes.POINTER(_BSSpatialIndexPointer),
+    ]
+    library.bs_spatial_index_create.restype = ctypes.c_int
+
+    library.bs_spatial_index_destroy.argtypes = [
+        _BSSpatialIndexPointer,
+    ]
+    library.bs_spatial_index_destroy.restype = None
+
+    library.bs_spatial_index_insert.argtypes = [
+        _BSSpatialIndexPointer,
+        ctypes.POINTER(_BSRectangle2D),
+    ]
+    library.bs_spatial_index_insert.restype = ctypes.c_int
+
+    for function_name in (
+        "bs_spatial_index_query_candidates",
+        "bs_spatial_index_query_intersections",
+    ):
+        function = getattr(library, function_name)
+        function.argtypes = [
+            _BSSpatialIndexPointer,
+            ctypes.POINTER(_BSRectangle2D),
+            ctypes.POINTER(ctypes.c_size_t),
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
+        function.restype = ctypes.c_int
+
+    library.bs_spatial_index_clear.argtypes = [
+        _BSSpatialIndexPointer,
+    ]
+    library.bs_spatial_index_clear.restype = ctypes.c_int
+
+    library.bs_spatial_index_size.argtypes = [
+        _BSSpatialIndexPointer,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    library.bs_spatial_index_size.restype = ctypes.c_int
+
     return library
 
 
@@ -173,16 +219,13 @@ def _get_library() -> ctypes.CDLL:
         )
 
         if runtime_directory.is_dir():
-            _dll_directory_handle = os.add_dll_directory(
-                str(runtime_directory)
-            )
+            _dll_directory_handle = os.add_dll_directory(str(runtime_directory))
 
     try:
         library = ctypes.CDLL(str(_DEFAULT_LIBRARY_PATH))
     except OSError as exc:
         raise RuntimeError(
-            "Unable to load the BuildSight native geometry DLL. "
-            f"Original loader error: {exc}"
+            f"Unable to load the BuildSight native geometry DLL. Original loader error: {exc}"
         ) from exc
 
     _library = _configure_library(library)
@@ -215,18 +258,12 @@ def _check_status(status: int, operation: str) -> None:
         return
 
     if status == BS_GEOMETRY_INVALID_ARGUMENT:
-        raise ValueError(
-            f"Native geometry rejected the input for {operation}."
-        )
+        raise ValueError(f"Native geometry rejected the input for {operation}.")
 
     if status == BS_GEOMETRY_INTERNAL_ERROR:
-        raise RuntimeError(
-            f"Native geometry encountered an internal error during {operation}."
-        )
+        raise RuntimeError(f"Native geometry encountered an internal error during {operation}.")
 
-    raise RuntimeError(
-        f"Native geometry returned unknown status {status} during {operation}."
-    )
+    raise RuntimeError(f"Native geometry returned unknown status {status} during {operation}.")
 
 
 def _execute(
@@ -324,20 +361,14 @@ def distance_batch(
     second: Sequence[Point2D],
 ) -> list[float]:
     if len(first) != len(second):
-        raise ValueError(
-            "Distance batch inputs must have equal lengths."
-        )
+        raise ValueError("Distance batch inputs must have equal lengths.")
 
     count = len(first)
     if count == 0:
         return []
 
-    native_first = (_BSPoint2D * count)(
-        *(_to_native_point(point) for point in first)
-    )
-    native_second = (_BSPoint2D * count)(
-        *(_to_native_point(point) for point in second)
-    )
+    native_first = (_BSPoint2D * count)(*(_to_native_point(point) for point in first))
+    native_second = (_BSPoint2D * count)(*(_to_native_point(point) for point in second))
 
     library = _get_library()
     results = (ctypes.c_double * count)()
@@ -493,9 +524,7 @@ def point_in_rectangle_batch(
     if count == 0:
         return []
 
-    native_points = (_BSPoint2D * count)(
-        *(_to_native_point(point) for point in points)
-    )
+    native_points = (_BSPoint2D * count)(*(_to_native_point(point) for point in points))
     native_rectangle = _to_native_rectangle(rectangle)
     results = (ctypes.c_int * count)()
 
@@ -511,3 +540,148 @@ def point_in_rectangle_batch(
     _check_status(status, "point in rectangle batch")
 
     return [bool(result) for result in results]
+
+
+class UniformGridSpatialIndex:
+    """Python owner for the native uniform-grid spatial index."""
+
+    def __init__(
+        self,
+        bounds: Rectangle2D,
+        rows: int,
+        columns: int,
+    ) -> None:
+        if isinstance(rows, bool) or not isinstance(rows, int):
+            raise TypeError("rows must be an integer.")
+        if isinstance(columns, bool) or not isinstance(columns, int):
+            raise TypeError("columns must be an integer.")
+        if rows <= 0 or columns <= 0:
+            raise ValueError("rows and columns must be positive.")
+
+        native_bounds = _to_native_rectangle(bounds)
+        self._library = _get_library()
+        self._handle = _BSSpatialIndexPointer()
+
+        status = self._library.bs_spatial_index_create(
+            ctypes.byref(native_bounds),
+            rows,
+            columns,
+            ctypes.byref(self._handle),
+        )
+        _check_status(status, "spatial index creation")
+
+        if not self._handle:
+            raise RuntimeError("Native spatial index creation returned a null handle.")
+
+    def _ensure_open(self) -> None:
+        if not self._handle:
+            raise RuntimeError("Spatial index is closed.")
+
+    def insert(self, rectangle: Rectangle2D) -> None:
+        self._ensure_open()
+        native_rectangle = _to_native_rectangle(rectangle)
+
+        status = self._library.bs_spatial_index_insert(
+            self._handle,
+            ctypes.byref(native_rectangle),
+        )
+        _check_status(status, "spatial index insertion")
+
+    def _query(
+        self,
+        rectangle: Rectangle2D,
+        function_name: str,
+    ) -> list[int]:
+        self._ensure_open()
+        native_rectangle = _to_native_rectangle(rectangle)
+        function = getattr(self._library, function_name)
+        required_count = ctypes.c_size_t(0)
+
+        status = function(
+            self._handle,
+            ctypes.byref(native_rectangle),
+            None,
+            0,
+            ctypes.byref(required_count),
+        )
+
+        if status not in (
+            BS_GEOMETRY_OK,
+            BS_GEOMETRY_INVALID_ARGUMENT,
+        ):
+            _check_status(status, "spatial index query sizing")
+
+        count = required_count.value
+
+        if count == 0:
+            _check_status(status, "spatial index query sizing")
+            return []
+
+        indices = (ctypes.c_size_t * count)()
+
+        status = function(
+            self._handle,
+            ctypes.byref(native_rectangle),
+            indices,
+            count,
+            ctypes.byref(required_count),
+        )
+        _check_status(status, "spatial index query")
+
+        if required_count.value != count:
+            raise RuntimeError(
+                "Spatial index changed during a query. Concurrent mutation is not supported."
+            )
+
+        return list(indices)
+
+    def query_candidates(self, rectangle: Rectangle2D) -> list[int]:
+        """Return sorted unique insertion indices from overlapping grid cells."""
+        return self._query(
+            rectangle,
+            "bs_spatial_index_query_candidates",
+        )
+
+    def query_intersections(self, rectangle: Rectangle2D) -> list[int]:
+        """Return insertion indices for exact rectangle intersections."""
+        return self._query(
+            rectangle,
+            "bs_spatial_index_query_intersections",
+        )
+
+    def clear(self) -> None:
+        self._ensure_open()
+        status = self._library.bs_spatial_index_clear(self._handle)
+        _check_status(status, "spatial index clear")
+
+    @property
+    def size(self) -> int:
+        self._ensure_open()
+        result = ctypes.c_size_t(0)
+
+        status = self._library.bs_spatial_index_size(
+            self._handle,
+            ctypes.byref(result),
+        )
+        _check_status(status, "spatial index size")
+        return result.value
+
+    def close(self) -> None:
+        """Release the native handle. Safe to call more than once."""
+        handle = getattr(self, "_handle", None)
+        if handle:
+            self._library.bs_spatial_index_destroy(handle)
+            self._handle = _BSSpatialIndexPointer()
+
+    def __enter__(self) -> UniformGridSpatialIndex:
+        self._ensure_open()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass

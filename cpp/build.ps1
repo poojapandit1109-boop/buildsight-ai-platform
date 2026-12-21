@@ -94,6 +94,18 @@ Invoke-NativeBuild `
     )) `
     -Description "Compile geometry core"
 
+Write-Host "`n=== 1B. BUILD SPATIAL INDEX OBJECT ===" -ForegroundColor Cyan
+
+Invoke-NativeBuild `
+    -Executable $Compiler `
+    -Arguments ($CommonFlags + @(
+        "-c",
+        "cpp/src/spatial_index.cpp",
+        "-o",
+        "cpp/build/spatial_index.o"
+    )) `
+    -Description "Compile spatial index"
+
 Write-Host "`n=== 2. BUILD STATIC LIBRARY ===" -ForegroundColor Cyan
 
 Invoke-NativeBuild `
@@ -101,7 +113,8 @@ Invoke-NativeBuild `
     -Arguments @(
         "rcs",
         "cpp/build/libbuildsight_geometry.a",
-        "cpp/build/geometry.o"
+        "cpp/build/geometry.o",
+        "cpp/build/spatial_index.o"
     ) `
     -Description "Create static geometry library"
 
@@ -117,6 +130,18 @@ Invoke-NativeBuild `
     )) `
     -Description "Compile C++ core tests"
 
+Write-Host "`n=== 3B. BUILD SPATIAL INDEX TESTS ===" -ForegroundColor Cyan
+
+Invoke-NativeBuild `
+    -Executable $Compiler `
+    -Arguments ($CommonFlags + @(
+        "cpp/tests/test_spatial_index.cpp",
+        "cpp/build/libbuildsight_geometry.a",
+        "-o",
+        "cpp/build/test_spatial_index.exe"
+    )) `
+    -Description "Compile spatial index tests"
+
 Write-Host "`n=== 4. BUILD WINDOWS DLL ===" -ForegroundColor Cyan
 
 Invoke-NativeBuild `
@@ -126,6 +151,8 @@ Invoke-NativeBuild `
         "-shared",
         "cpp/src/geometry.cpp",
         "cpp/src/geometry_c.cpp",
+        "cpp/src/spatial_index.cpp",
+        "cpp/src/spatial_index_c.cpp",
         "-static-libgcc",
         "-static-libstdc++",
         "-Wl,--out-implib,cpp/build/libbuildsight_geometry.dll.a",
@@ -147,12 +174,39 @@ Invoke-NativeBuild `
     )) `
     -Description "Compile C API DLL tests"
 
+Write-Host "`n=== 5B. BUILD SPATIAL C API TESTS ===" -ForegroundColor Cyan
+
+Invoke-NativeBuild `
+    -Executable $Compiler `
+    -Arguments ($CommonFlags + @(
+        "cpp/tests/test_spatial_index_c.cpp",
+        "-Lcpp/build",
+        "-lbuildsight_geometry",
+        "-o",
+        "cpp/build/test_spatial_index_c_dll.exe"
+    )) `
+    -Description "Compile spatial C API DLL tests"
+
 Write-Host "`n=== 6. RUN C++ CORE TESTS ===" -ForegroundColor Cyan
 
 Invoke-NativeBuild `
     -Executable "cpp/build/test_geometry.exe" `
     -Arguments @() `
     -Description "Run C++ core tests"
+
+Write-Host "`n=== 6B. RUN SPATIAL INDEX TESTS ===" -ForegroundColor Cyan
+
+Invoke-NativeBuild `
+    -Executable "cpp/build/test_spatial_index.exe" `
+    -Arguments @() `
+    -Description "Run spatial index tests"
+
+Write-Host "`n=== 6C. RUN SPATIAL C API TESTS ===" -ForegroundColor Cyan
+
+Invoke-NativeBuild `
+    -Executable "cpp/build/test_spatial_index_c_dll.exe" `
+    -Arguments @() `
+    -Description "Run spatial C API tests"
 
 Write-Host "`n=== 7. RUN C API DLL TESTS ===" -ForegroundColor Cyan
 
@@ -165,10 +219,13 @@ Write-Host "`n=== 8. VERIFY BUILD OUTPUTS ===" -ForegroundColor Cyan
 
 $ExpectedFiles = @(
     "cpp/build/geometry.o",
+    "cpp/build/spatial_index.o",
     "cpp/build/libbuildsight_geometry.a",
     "cpp/build/buildsight_geometry.dll",
     "cpp/build/libbuildsight_geometry.dll.a",
     "cpp/build/test_geometry.exe",
+    "cpp/build/test_spatial_index.exe",
+    "cpp/build/test_spatial_index_c_dll.exe",
     "cpp/build/test_geometry_c_dll.exe"
 )
 

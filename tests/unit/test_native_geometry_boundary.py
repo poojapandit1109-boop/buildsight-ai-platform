@@ -75,6 +75,13 @@ def test_configure_library_sets_all_ctypes_signatures():
         "bs_point_in_rectangle",
         "bs_rectangles_intersect",
         "bs_point_in_rectangle_batch",
+        "bs_spatial_index_create",
+        "bs_spatial_index_destroy",
+        "bs_spatial_index_insert",
+        "bs_spatial_index_query_candidates",
+        "bs_spatial_index_query_intersections",
+        "bs_spatial_index_clear",
+        "bs_spatial_index_size",
     ]
 
     fake_library = SimpleNamespace()
@@ -87,6 +94,8 @@ def test_configure_library_sets_all_ctypes_signatures():
     rectangle_pointer = ctypes.POINTER(ng._BSRectangle2D)
     double_pointer = ctypes.POINTER(ctypes.c_double)
     int_pointer = ctypes.POINTER(ctypes.c_int)
+    size_pointer = ctypes.POINTER(ctypes.c_size_t)
+    spatial_index_pointer = ng._BSSpatialIndexPointer
 
     expected_signatures = {
         "bs_geometry_distance": [
@@ -148,6 +157,40 @@ def test_configure_library_sets_all_ctypes_signatures():
             int_pointer,
             ctypes.c_size_t,
         ],
+        "bs_spatial_index_create": [
+            rectangle_pointer,
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.POINTER(spatial_index_pointer),
+        ],
+        "bs_spatial_index_destroy": [
+            spatial_index_pointer,
+        ],
+        "bs_spatial_index_insert": [
+            spatial_index_pointer,
+            rectangle_pointer,
+        ],
+        "bs_spatial_index_query_candidates": [
+            spatial_index_pointer,
+            rectangle_pointer,
+            size_pointer,
+            ctypes.c_size_t,
+            size_pointer,
+        ],
+        "bs_spatial_index_query_intersections": [
+            spatial_index_pointer,
+            rectangle_pointer,
+            size_pointer,
+            ctypes.c_size_t,
+            size_pointer,
+        ],
+        "bs_spatial_index_clear": [
+            spatial_index_pointer,
+        ],
+        "bs_spatial_index_size": [
+            spatial_index_pointer,
+            size_pointer,
+        ],
     }
 
     configured = ng._configure_library(fake_library)
@@ -158,4 +201,6 @@ def test_configure_library_sets_all_ctypes_signatures():
         native_function = getattr(configured, name)
 
         assert native_function.argtypes == expected_argtypes, name
-        assert native_function.restype is ctypes.c_int, name
+
+        expected_restype = None if name == "bs_spatial_index_destroy" else ctypes.c_int
+        assert native_function.restype is expected_restype, name
