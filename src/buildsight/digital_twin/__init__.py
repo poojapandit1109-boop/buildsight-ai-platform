@@ -11,6 +11,12 @@ from buildsight.digital_twin.building_spatial_validation import (
     SpatialValidationFinding,
     validate_building_spatial,
 )
+from buildsight.digital_twin.comparison import (
+    DigitalTwinComparisonReport,
+    DigitalTwinElementChange,
+    DigitalTwinElementChangeType,
+    compare_digital_twin_snapshots,
+)
 from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
@@ -26,6 +32,10 @@ from buildsight.digital_twin.wall_bim import (
 )
 
 __all__ = [
+    "DigitalTwinComparisonReport",
+    "DigitalTwinElementChange",
+    "DigitalTwinElementChangeType",
+    "compare_digital_twin_snapshots",
     "BuildingAssemblyRequest",
     "BuildingElementPlacement",
     "BuildingSpatialBounds",
