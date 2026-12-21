@@ -25,6 +25,11 @@ from buildsight.digital_twin.snapshot import (
     DigitalTwinSnapshot,
     create_digital_twin_snapshot,
 )
+from buildsight.digital_twin.version_history import (
+    DigitalTwinSnapshotHistoryEntry,
+    DigitalTwinVersionHistory,
+    create_digital_twin_version_history,
+)
 from buildsight.digital_twin.wall_bim import (
     WallBIMGenerationRequest,
     WallBIMGenerationResult,
@@ -41,6 +46,8 @@ __all__ = [
     "BuildingSpatialBounds",
     "BuildingSpatialValidationReport",
     "DigitalTwinSnapshot",
+    "DigitalTwinSnapshotHistoryEntry",
+    "DigitalTwinVersionHistory",
     "ElementBoundingBox3D",
     "SpatialFindingCode",
     "SpatialFindingSeverity",
@@ -49,6 +56,7 @@ __all__ = [
     "WallBIMGenerationResult",
     "assemble_building_model",
     "create_digital_twin_snapshot",
+    "create_digital_twin_version_history",
     "generate_wall_bim_element",
     "place_building_element",
     "validate_building_spatial",
