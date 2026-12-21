@@ -1,3 +1,4 @@
+from buildsight.digital_twin.branching import fork_digital_twin_snapshot
 from buildsight.digital_twin.building_assembly import (
     BuildingAssemblyRequest,
     assemble_building_model,
@@ -50,6 +51,7 @@ __all__ = [
     "DigitalTwinElementChange",
     "DigitalTwinElementChangeType",
     "compare_digital_twin_snapshots",
+    "fork_digital_twin_snapshot",
     "BuildingAssemblyRequest",
     "BuildingElementPlacement",
     "BuildingSpatialBounds",
