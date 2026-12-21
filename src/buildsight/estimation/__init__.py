@@ -17,6 +17,10 @@ from buildsight.estimation.material_quantities import (
     MaterialQuantityRule,
     calculate_material_quantities,
 )
+from buildsight.estimation.pipeline import (
+    EstimationPipelineReport,
+    run_estimation_pipeline,
+)
 from buildsight.estimation.quantity_takeoff import (
     MAX_QUANTITY_VALUE,
     ElementQuantity,
@@ -30,6 +34,8 @@ from buildsight.estimation.quantity_takeoff import (
 )
 
 __all__ = [
+    "EstimationPipelineReport",
+    "run_estimation_pipeline",
     "MAX_QUANTITY_VALUE",
     "ElementQuantity",
     "MeshVolumeResult",
