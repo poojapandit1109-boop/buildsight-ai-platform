@@ -17,6 +17,7 @@ from buildsight.digital_twin.snapshot import (
     create_digital_twin_snapshot,
 )
 from buildsight.digital_twin.version_history import (
+    DigitalTwinMergeProvenance,
     DigitalTwinSnapshotHistoryEntry,
     DigitalTwinVersionHistory,
     create_digital_twin_version_history,
@@ -66,12 +67,8 @@ def execute_digital_twin_branch_merge(
     first = get_snapshot(history, first_snapshot_id)
     second = get_snapshot(history, second_snapshot_id)
 
-    first_elements = {
-        element.element_id: element for element in first.building_model.elements
-    }
-    second_elements = {
-        element.element_id: element for element in second.building_model.elements
-    }
+    first_elements = {element.element_id: element for element in first.building_model.elements}
+    second_elements = {element.element_id: element for element in second.building_model.elements}
 
     merged_elements = dict(first_elements)
 
@@ -111,7 +108,24 @@ def execute_digital_twin_branch_merge(
         parent_snapshot_id=first.snapshot_id,
     )
 
-    updated_history = create_digital_twin_version_history((*history.entries, entry))
+    provenance = DigitalTwinMergeProvenance(
+        common_ancestor_snapshot_id=plan.divergence.common_ancestor_snapshot_id,
+        common_ancestor_version=get_snapshot(
+            history, plan.divergence.common_ancestor_snapshot_id
+        ).version,
+        first_source_snapshot_id=plan.divergence.first_snapshot_id,
+        first_source_version=get_snapshot(history, plan.divergence.first_snapshot_id).version,
+        second_source_snapshot_id=plan.divergence.second_snapshot_id,
+        second_source_version=get_snapshot(history, plan.divergence.second_snapshot_id).version,
+        resulting_snapshot_id=snapshot.snapshot_id,
+        resulting_version=snapshot.version,
+        accepted_second_branch_element_ids=plan.second_branch_only_element_ids,
+    )
+
+    updated_history = create_digital_twin_version_history(
+        (*history.entries, entry),
+        (*history.merge_records, provenance),
+    )
 
     return DigitalTwinBranchMergeResult(
         plan=plan,

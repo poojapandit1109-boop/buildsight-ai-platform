@@ -24,6 +24,53 @@ class DigitalTwinSnapshotHistoryEntry(BaseModel):
         return self
 
 
+class DigitalTwinMergeProvenance(BaseModel):
+    """Immutable audit record describing the sources and result of a branch merge."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    common_ancestor_snapshot_id: UUID
+    common_ancestor_version: int = Field(gt=0)
+    first_source_snapshot_id: UUID
+    first_source_version: int = Field(gt=0)
+    second_source_snapshot_id: UUID
+    second_source_version: int = Field(gt=0)
+    resulting_snapshot_id: UUID
+    resulting_version: int = Field(gt=0)
+    accepted_second_branch_element_ids: tuple[UUID, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_merge_identities(self):
+        snapshot_ids = (
+            self.common_ancestor_snapshot_id,
+            self.first_source_snapshot_id,
+            self.second_source_snapshot_id,
+            self.resulting_snapshot_id,
+        )
+
+        if len(snapshot_ids) != len(set(snapshot_ids)):
+            raise ValueError("Merge provenance snapshot identities must be distinct.")
+
+        if self.common_ancestor_version >= self.first_source_version:
+            raise ValueError("Common ancestor version must precede the first source.")
+
+        if self.common_ancestor_version >= self.second_source_version:
+            raise ValueError("Common ancestor version must precede the second source.")
+
+        if self.resulting_version <= max(
+            self.first_source_version,
+            self.second_source_version,
+        ):
+            raise ValueError("Resulting version must exceed both source versions.")
+
+        if len(self.accepted_second_branch_element_ids) != len(
+            set(self.accepted_second_branch_element_ids)
+        ):
+            raise ValueError("Accepted element IDs must be unique.")
+
+        return self
+
+
 class DigitalTwinVersionHistory(BaseModel):
     """Immutable, single-root version tree for one building model."""
 
@@ -34,6 +81,7 @@ class DigitalTwinVersionHistory(BaseModel):
         min_length=1,
         max_length=MAX_VERSION_HISTORY_ENTRIES,
     )
+    merge_records: tuple[DigitalTwinMergeProvenance, ...] = ()
 
     @model_validator(mode="after")
     def validate_history_lineage(self):
@@ -71,11 +119,88 @@ class DigitalTwinVersionHistory(BaseModel):
             if parent.snapshot.version >= entry.snapshot.version:
                 raise ValueError("Parent snapshot versions must precede child versions.")
 
+        recorded_results = set()
+
+        for record in self.merge_records:
+            if record.resulting_snapshot_id in recorded_results:
+                raise ValueError("A resulting snapshot can have only one merge record.")
+
+            recorded_results.add(record.resulting_snapshot_id)
+
+            references = (
+                (
+                    record.common_ancestor_snapshot_id,
+                    record.common_ancestor_version,
+                    "common ancestor",
+                ),
+                (
+                    record.first_source_snapshot_id,
+                    record.first_source_version,
+                    "first source",
+                ),
+                (
+                    record.second_source_snapshot_id,
+                    record.second_source_version,
+                    "second source",
+                ),
+                (
+                    record.resulting_snapshot_id,
+                    record.resulting_version,
+                    "result",
+                ),
+            )
+
+            referenced_entries = {}
+
+            for snapshot_id, expected_version, label in references:
+                referenced_entry = entries_by_id.get(snapshot_id)
+
+                if referenced_entry is None:
+                    raise ValueError(f"Merge provenance {label} snapshot must exist in history.")
+
+                if referenced_entry.snapshot.version != expected_version:
+                    raise ValueError(f"Merge provenance {label} version does not match history.")
+
+                if referenced_entry.snapshot.building_model.model_id != self.model_id:
+                    raise ValueError(
+                        "Every merge provenance snapshot must belong to the history model."
+                    )
+
+                referenced_entries[label] = referenced_entry
+
+            result_entry = referenced_entries["result"]
+
+            if result_entry.parent_snapshot_id != record.first_source_snapshot_id:
+                raise ValueError("Merge result must use the first source snapshot as its parent.")
+
+            common_ancestor_id = record.common_ancestor_snapshot_id
+
+            def is_ancestor(ancestor_id, descendant_entry):
+                current = descendant_entry
+
+                while current.parent_snapshot_id is not None:
+                    if current.parent_snapshot_id == ancestor_id:
+                        return True
+
+                    current = entries_by_id[current.parent_snapshot_id]
+
+                return False
+
+            if not is_ancestor(
+                common_ancestor_id,
+                referenced_entries["first source"],
+            ) or not is_ancestor(
+                common_ancestor_id,
+                referenced_entries["second source"],
+            ):
+                raise ValueError("Common ancestor must be an ancestor of both source snapshots.")
+
         return self
 
 
 def create_digital_twin_version_history(
     entries: tuple[DigitalTwinSnapshotHistoryEntry, ...],
+    merge_records: tuple[DigitalTwinMergeProvenance, ...] = (),
 ) -> DigitalTwinVersionHistory:
     """Create a validated version history without mutating its entries."""
 
@@ -89,9 +214,17 @@ def create_digital_twin_version_history(
         if not isinstance(entry, DigitalTwinSnapshotHistoryEntry):
             raise TypeError("Every entry must be a DigitalTwinSnapshotHistoryEntry instance.")
 
+    if not isinstance(merge_records, (tuple, list)):
+        raise TypeError("merge_records must be a tuple or list of provenance records.")
+
+    for record in merge_records:
+        if not isinstance(record, DigitalTwinMergeProvenance):
+            raise TypeError("Every merge record must be a DigitalTwinMergeProvenance instance.")
+
     model_id = entries[0].snapshot.building_model.model_id
 
     return DigitalTwinVersionHistory(
         model_id=model_id,
         entries=tuple(entries),
+        merge_records=tuple(merge_records),
     )

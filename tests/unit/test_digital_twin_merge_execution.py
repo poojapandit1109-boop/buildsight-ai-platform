@@ -1,4 +1,3 @@
-﻿
 from uuid import uuid4
 
 import pytest
@@ -91,7 +90,7 @@ def change_material(model, material):
 
 def test_executes_compatible_second_branch_change(model):
     changed = change_material(model, "Steel")
-    history, _, first, second = make_history(model, model, changed)
+    history, root, first, second = make_history(model, model, changed)
 
     result = execute_digital_twin_branch_merge(
         history,
@@ -100,12 +99,31 @@ def test_executes_compatible_second_branch_change(model):
         version=4,
     )
 
-    assert result.plan.second_branch_only_element_ids == (
-        model.elements[0].element_id,
-    )
+    assert result.plan.second_branch_only_element_ids == (model.elements[0].element_id,)
     assert result.merged_snapshot.version == 4
     assert result.merged_snapshot.building_model.elements[0].material == "Steel"
     assert result.merged_snapshot.building_model.model_id == model.model_id
+
+    assert len(result.history.merge_records) == 1
+
+    provenance = result.history.merge_records[0]
+
+    assert provenance.common_ancestor_snapshot_id == root.snapshot_id
+    assert provenance.common_ancestor_version == root.version
+    assert provenance.first_source_snapshot_id == first.snapshot_id
+    assert provenance.first_source_version == first.version
+    assert provenance.second_source_snapshot_id == second.snapshot_id
+    assert provenance.second_source_version == second.version
+    assert provenance.resulting_snapshot_id == result.merged_snapshot.snapshot_id
+    assert provenance.resulting_version == result.merged_snapshot.version
+    assert provenance.accepted_second_branch_element_ids == (model.elements[0].element_id,)
+
+    merged_entry = next(
+        entry
+        for entry in result.history.entries
+        if entry.snapshot.snapshot_id == result.merged_snapshot.snapshot_id
+    )
+    assert merged_entry.parent_snapshot_id == first.snapshot_id
 
 
 def test_merged_snapshot_uses_first_branch_as_parent(model):
@@ -213,14 +231,11 @@ def test_merge_result_is_immutable(model):
         result.history = history
 
 
-
 def test_requires_manual_review_for_second_branch_addition(model):
     new_element = model.elements[0].model_copy(
         update={"element_id": uuid4(), "name": "Internal wall"}
     )
-    second_model = model.model_copy(
-        update={"elements": (*model.elements, new_element)}
-    )
+    second_model = model.model_copy(update={"elements": (*model.elements, new_element)})
     history, _, first, second = make_history(model, model, second_model)
 
     with pytest.raises(ValueError, match="manual review"):

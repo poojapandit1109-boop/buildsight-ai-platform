@@ -11,6 +11,7 @@ from buildsight.digital_twin.building_spatial_validation import (
 )
 from buildsight.digital_twin.snapshot import create_digital_twin_snapshot
 from buildsight.digital_twin.version_history import (
+    DigitalTwinMergeProvenance,
     DigitalTwinSnapshotHistoryEntry,
     DigitalTwinVersionHistory,
     create_digital_twin_version_history,
@@ -271,3 +272,170 @@ def test_history_json_round_trip(model, spatial_report):
     assert restored == history
     assert restored.model_id == model.model_id
     assert restored.entries[1].parent_snapshot_id == root.snapshot_id
+
+
+def make_provenance_history(model, spatial_report):
+    root = make_snapshot(model, spatial_report, 1)
+    first = make_snapshot(model, spatial_report, 2)
+    second = make_snapshot(model, spatial_report, 3)
+    result = make_snapshot(model, spatial_report, 4)
+
+    record = DigitalTwinMergeProvenance(
+        common_ancestor_snapshot_id=root.snapshot_id,
+        common_ancestor_version=1,
+        first_source_snapshot_id=first.snapshot_id,
+        first_source_version=2,
+        second_source_snapshot_id=second.snapshot_id,
+        second_source_version=3,
+        resulting_snapshot_id=result.snapshot_id,
+        resulting_version=4,
+        accepted_second_branch_element_ids=(model.elements[0].element_id,),
+    )
+
+    entries = (
+        make_entry(root),
+        make_entry(first, root.snapshot_id),
+        make_entry(second, root.snapshot_id),
+        make_entry(result, first.snapshot_id),
+    )
+
+    return create_digital_twin_version_history(entries, (record,)), record
+
+
+def test_merge_provenance_is_persisted_and_json_round_trips(model, spatial_report):
+    history, record = make_provenance_history(model, spatial_report)
+
+    restored = DigitalTwinVersionHistory.model_validate_json(history.model_dump_json())
+
+    assert restored == history
+    assert restored.merge_records == (record,)
+    assert restored.merge_records[0].common_ancestor_version == 1
+    assert restored.merge_records[0].first_source_version == 2
+    assert restored.merge_records[0].second_source_version == 3
+    assert restored.merge_records[0].resulting_version == 4
+    assert restored.merge_records[0].accepted_second_branch_element_ids == (
+        model.elements[0].element_id,
+    )
+
+
+def test_merge_provenance_is_immutable(model, spatial_report):
+    _, record = make_provenance_history(model, spatial_report)
+
+    with pytest.raises(ValidationError):
+        record.resulting_version = 99
+
+    with pytest.raises(ValidationError):
+        record.accepted_second_branch_element_ids = ()
+
+
+def test_history_without_merge_records_remains_backward_compatible(model, spatial_report):
+    snapshot = make_snapshot(model, spatial_report, 1)
+
+    history = create_digital_twin_version_history((make_entry(snapshot),))
+
+    assert history.merge_records == ()
+
+
+def test_rejects_merge_provenance_missing_snapshot(model, spatial_report):
+    history, record = make_provenance_history(model, spatial_report)
+
+    invalid_record = record.model_copy(update={"common_ancestor_snapshot_id": uuid4()})
+
+    with pytest.raises(ValidationError, match="common ancestor snapshot must exist"):
+        create_digital_twin_version_history(history.entries, (invalid_record,))
+
+
+def test_rejects_merge_provenance_version_mismatch(model, spatial_report):
+    history, record = make_provenance_history(model, spatial_report)
+
+    invalid_record = record.model_copy(update={"first_source_version": 3})
+
+    with pytest.raises(ValidationError, match="first source version does not match"):
+        create_digital_twin_version_history(history.entries, (invalid_record,))
+
+
+def test_rejects_merge_result_with_wrong_parent(model, spatial_report):
+    history, record = make_provenance_history(model, spatial_report)
+
+    result_entry = next(
+        entry
+        for entry in history.entries
+        if entry.snapshot.snapshot_id == record.resulting_snapshot_id
+    )
+
+    invalid_entries = tuple(
+        make_entry(entry.snapshot, record.second_source_snapshot_id)
+        if entry.snapshot.snapshot_id == record.resulting_snapshot_id
+        else entry
+        for entry in history.entries
+    )
+
+    assert result_entry.parent_snapshot_id == record.first_source_snapshot_id
+
+    with pytest.raises(ValidationError, match="first source snapshot as its parent"):
+        create_digital_twin_version_history(invalid_entries, (record,))
+
+
+def test_rejects_duplicate_merge_result_records(model, spatial_report):
+    history, record = make_provenance_history(model, spatial_report)
+
+    with pytest.raises(ValidationError, match="only one merge record"):
+        create_digital_twin_version_history(
+            history.entries,
+            (record, record),
+        )
+
+
+def test_rejects_duplicate_accepted_element_ids(model, spatial_report):
+    root = make_snapshot(model, spatial_report, 1)
+    first = make_snapshot(model, spatial_report, 2)
+    second = make_snapshot(model, spatial_report, 3)
+    result = make_snapshot(model, spatial_report, 4)
+
+    element_id = model.elements[0].element_id
+
+    with pytest.raises(ValidationError, match="Accepted element IDs must be unique"):
+        DigitalTwinMergeProvenance(
+            common_ancestor_snapshot_id=root.snapshot_id,
+            common_ancestor_version=1,
+            first_source_snapshot_id=first.snapshot_id,
+            first_source_version=2,
+            second_source_snapshot_id=second.snapshot_id,
+            second_source_version=3,
+            resulting_snapshot_id=result.snapshot_id,
+            resulting_version=4,
+            accepted_second_branch_element_ids=(element_id, element_id),
+        )
+
+
+def test_rejects_common_ancestor_not_shared_by_both_sources(model, spatial_report):
+    root = make_snapshot(model, spatial_report, 1)
+    intermediate = make_snapshot(model, spatial_report, 2)
+    first = make_snapshot(model, spatial_report, 3)
+    second = make_snapshot(model, spatial_report, 4)
+    result = make_snapshot(model, spatial_report, 5)
+
+    record = DigitalTwinMergeProvenance(
+        common_ancestor_snapshot_id=intermediate.snapshot_id,
+        common_ancestor_version=2,
+        first_source_snapshot_id=first.snapshot_id,
+        first_source_version=3,
+        second_source_snapshot_id=second.snapshot_id,
+        second_source_version=4,
+        resulting_snapshot_id=result.snapshot_id,
+        resulting_version=5,
+    )
+
+    entries = (
+        make_entry(root),
+        make_entry(intermediate, root.snapshot_id),
+        make_entry(first, intermediate.snapshot_id),
+        make_entry(second, root.snapshot_id),
+        make_entry(result, first.snapshot_id),
+    )
+
+    with pytest.raises(
+        ValidationError,
+        match="ancestor of both source snapshots",
+    ):
+        create_digital_twin_version_history(entries, (record,))

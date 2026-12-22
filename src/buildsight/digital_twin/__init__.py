@@ -49,6 +49,7 @@ from buildsight.digital_twin.snapshot import (
     create_digital_twin_snapshot,
 )
 from buildsight.digital_twin.version_history import (
+    DigitalTwinMergeProvenance,
     DigitalTwinSnapshotHistoryEntry,
     DigitalTwinVersionHistory,
     create_digital_twin_version_history,
@@ -77,6 +78,7 @@ __all__ = [
     "BuildingSpatialBounds",
     "BuildingSpatialValidationReport",
     "DigitalTwinSnapshot",
+    "DigitalTwinMergeProvenance",
     "DigitalTwinSnapshotHistoryEntry",
     "DigitalTwinVersionHistory",
     "ElementBoundingBox3D",
