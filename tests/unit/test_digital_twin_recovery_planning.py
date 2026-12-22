@@ -17,6 +17,12 @@ from buildsight.digital_twin.building_spatial_validation import (
 from buildsight.digital_twin.merge_execution import (
     execute_digital_twin_branch_merge,
 )
+from buildsight.digital_twin.recovery_execution_planning import (
+    DigitalTwinRecoveryExecutionPlan,
+    DigitalTwinRecoveryOperation,
+    RecoveryOperationType,
+    plan_digital_twin_recovery_execution,
+)
 from buildsight.digital_twin.recovery_readiness import (
     DigitalTwinRecoveryFinding,
     RecoveryReadinessFindingCode,
@@ -670,3 +676,278 @@ def test_merge_result_spatial_error_does_not_block_valid_recovery_target(merged_
         finding.code == RecoveryReadinessFindingCode.SPATIAL_VALIDATION_ERROR
         for finding in report.findings
     )
+
+
+# DAY 63 RECOVERY EXECUTION PLANNING TESTS
+
+
+def _make_recovery_execution_inputs(data):
+    plan = _make_recovery_readiness_plan(data)
+    report = assess_digital_twin_recovery_readiness(data["history"], plan)
+    return plan, report
+
+
+def test_creates_execution_plan_from_ready_recovery(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    execution = plan_digital_twin_recovery_execution(plan, report)
+
+    assert isinstance(execution, DigitalTwinRecoveryExecutionPlan)
+    assert execution.merge_result_snapshot_id == plan.merge_result_snapshot_id
+    assert execution.merge_result_version == plan.merge_result_version
+    assert execution.recovery_target_snapshot_id == plan.recovery_target_snapshot_id
+    assert execution.recovery_target_version == plan.recovery_target_version
+    assert execution.readiness_status == RecoveryReadinessStatus.READY
+    assert len(execution.operations) == len(plan.affected_element_ids)
+
+
+def test_modified_element_is_restored_to_previous_representation(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    execution = plan_digital_twin_recovery_execution(plan, report)
+
+    assert len(execution.operations) == 1
+
+    operation = execution.operations[0]
+    change = plan.comparison.modified_elements[0]
+
+    assert operation.operation_type == RecoveryOperationType.RESTORE
+    assert operation.element_id == change.element_id
+    assert operation.expected_current_element == change.current_element
+    assert operation.target_element == change.previous_element
+    assert operation.target_element.material == "Concrete"
+    assert operation.expected_current_element.material == "Steel"
+
+
+def test_execution_plan_operations_are_sorted_by_element_id(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    execution = plan_digital_twin_recovery_execution(plan, report)
+
+    element_ids = tuple(operation.element_id for operation in execution.operations)
+
+    assert element_ids == tuple(sorted(element_ids, key=str))
+
+
+def test_execution_plan_is_deterministic(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    first = plan_digital_twin_recovery_execution(plan, report)
+    second = plan_digital_twin_recovery_execution(plan, report)
+
+    assert first.model_dump(mode="json") == second.model_dump(mode="json")
+
+
+def test_execution_operation_ids_are_deterministic(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    first = plan_digital_twin_recovery_execution(plan, report)
+    second = plan_digital_twin_recovery_execution(plan, report)
+
+    assert tuple(item.operation_id for item in first.operations) == tuple(
+        item.operation_id for item in second.operations
+    )
+
+
+def test_execution_operation_ids_are_scoped_to_recovery_plan(merged_data):
+    plan, report = _make_recovery_execution_inputs(merged_data)
+    another_target_id = uuid4()
+
+    another_plan = plan.model_copy(update={"recovery_target_snapshot_id": another_target_id})
+    another_report = report.model_copy(update={"recovery_target_snapshot_id": another_target_id})
+
+    first = plan_digital_twin_recovery_execution(plan, report)
+    second = plan_digital_twin_recovery_execution(another_plan, another_report)
+
+    assert len(first.operations) == len(second.operations)
+    assert tuple(item.element_id for item in first.operations) == tuple(
+        item.element_id for item in second.operations
+    )
+    assert {item.operation_id for item in first.operations}.isdisjoint(
+        {item.operation_id for item in second.operations}
+    )
+
+
+def test_execution_planning_does_not_mutate_recovery_inputs(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    plan_before = plan.model_dump(mode="json")
+    report_before = report.model_dump(mode="json")
+    history_before = data["history"].model_dump(mode="json")
+
+    plan_digital_twin_recovery_execution(plan, report)
+
+    assert plan.model_dump(mode="json") == plan_before
+    assert report.model_dump(mode="json") == report_before
+    assert data["history"].model_dump(mode="json") == history_before
+
+
+def test_execution_planning_accepts_ready_with_warnings(merged_data):
+    data = merged_data
+
+    history, _ = _history_with_spatial_finding(
+        data,
+        data["root"].snapshot_id,
+        SpatialFindingCode.POTENTIAL_ELEMENT_OVERLAP,
+        SpatialFindingSeverity.WARNING,
+    )
+
+    updated_data = {**data, "history": history}
+    plan = _make_recovery_readiness_plan(updated_data)
+    report = assess_digital_twin_recovery_readiness(history, plan)
+
+    assert report.status == RecoveryReadinessStatus.READY_WITH_WARNINGS
+
+    execution = plan_digital_twin_recovery_execution(plan, report)
+
+    assert execution.readiness_status == RecoveryReadinessStatus.READY_WITH_WARNINGS
+
+
+def test_execution_planning_rejects_blocked_readiness(merged_data):
+    data = merged_data
+    plan = _make_recovery_readiness_plan(data)
+
+    blocked_report = assess_digital_twin_recovery_readiness(
+        data["source_history"],
+        plan,
+    )
+
+    assert blocked_report.status == RecoveryReadinessStatus.BLOCKED
+
+    with pytest.raises(ValueError, match="Blocked"):
+        plan_digital_twin_recovery_execution(plan, blocked_report)
+
+
+def test_execution_planning_rejects_mismatched_merge_result_id(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    inconsistent_report = report.model_copy(update={"merge_result_snapshot_id": uuid4()})
+
+    with pytest.raises(ValueError, match="snapshot identities"):
+        plan_digital_twin_recovery_execution(plan, inconsistent_report)
+
+
+def test_execution_planning_rejects_mismatched_recovery_target_id(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    inconsistent_report = report.model_copy(update={"recovery_target_snapshot_id": uuid4()})
+
+    with pytest.raises(ValueError, match="snapshot identities"):
+        plan_digital_twin_recovery_execution(plan, inconsistent_report)
+
+
+def test_execution_planning_rejects_mismatched_affected_element_ids(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    inconsistent_report = report.model_copy(update={"affected_element_ids": ()})
+
+    with pytest.raises(ValueError, match="affected element IDs"):
+        plan_digital_twin_recovery_execution(plan, inconsistent_report)
+
+
+def test_execution_planning_rejects_invalid_plan_type(merged_data):
+    _, report = _make_recovery_execution_inputs(merged_data)
+
+    with pytest.raises(TypeError, match="plan must"):
+        plan_digital_twin_recovery_execution(object(), report)
+
+
+def test_execution_planning_rejects_invalid_readiness_report_type(merged_data):
+    plan, _ = _make_recovery_execution_inputs(merged_data)
+
+    with pytest.raises(TypeError, match="readiness_report must"):
+        plan_digital_twin_recovery_execution(plan, object())
+
+
+def test_recovery_operation_rejects_mismatched_element_identity(merged_data):
+    element = merged_data["root"].building_model.elements[0]
+
+    with pytest.raises(ValidationError, match="must match element_id"):
+        DigitalTwinRecoveryOperation(
+            operation_id=uuid4(),
+            element_id=uuid4(),
+            operation_type=RecoveryOperationType.RESTORE,
+            target_element=element,
+        )
+
+
+def test_remove_operation_requires_current_element(merged_data):
+    with pytest.raises(ValidationError, match="require the current element"):
+        DigitalTwinRecoveryOperation(
+            operation_id=uuid4(),
+            element_id=uuid4(),
+            operation_type=RecoveryOperationType.REMOVE,
+        )
+
+
+def test_remove_operation_rejects_target_element(merged_data):
+    element = merged_data["root"].building_model.elements[0]
+
+    with pytest.raises(ValidationError, match="cannot have a target element"):
+        DigitalTwinRecoveryOperation(
+            operation_id=uuid4(),
+            element_id=element.element_id,
+            operation_type=RecoveryOperationType.REMOVE,
+            expected_current_element=element,
+            target_element=element,
+        )
+
+
+def test_restore_operation_requires_target_element(merged_data):
+    with pytest.raises(ValidationError, match="require a target element"):
+        DigitalTwinRecoveryOperation(
+            operation_id=uuid4(),
+            element_id=uuid4(),
+            operation_type=RecoveryOperationType.RESTORE,
+        )
+
+
+def test_recovery_operation_is_immutable(merged_data):
+    element = merged_data["root"].building_model.elements[0]
+
+    operation = DigitalTwinRecoveryOperation(
+        operation_id=uuid4(),
+        element_id=element.element_id,
+        operation_type=RecoveryOperationType.RESTORE,
+        target_element=element,
+    )
+
+    with pytest.raises(ValidationError):
+        operation.operation_type = RecoveryOperationType.REMOVE
+
+
+def test_execution_plan_is_immutable(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    execution = plan_digital_twin_recovery_execution(plan, report)
+
+    with pytest.raises(ValidationError):
+        execution.readiness_status = RecoveryReadinessStatus.BLOCKED
+
+
+def test_execution_plan_rejects_duplicate_element_operations(merged_data):
+    data = merged_data
+    plan, report = _make_recovery_execution_inputs(data)
+
+    execution = plan_digital_twin_recovery_execution(plan, report)
+    operation = execution.operations[0]
+
+    with pytest.raises(ValidationError, match="only one recovery operation"):
+        DigitalTwinRecoveryExecutionPlan(
+            merge_result_snapshot_id=execution.merge_result_snapshot_id,
+            merge_result_version=execution.merge_result_version,
+            recovery_target_snapshot_id=execution.recovery_target_snapshot_id,
+            recovery_target_version=execution.recovery_target_version,
+            readiness_status=execution.readiness_status,
+            operations=(operation, operation),
+        )
