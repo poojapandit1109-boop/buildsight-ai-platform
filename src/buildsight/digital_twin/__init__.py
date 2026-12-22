@@ -27,6 +27,10 @@ from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
 )
+from buildsight.digital_twin.merge_execution import (
+    DigitalTwinBranchMergeResult,
+    execute_digital_twin_branch_merge,
+)
 from buildsight.digital_twin.merge_planning import (
     DigitalTwinBranchMergePlan,
     plan_digital_twin_branch_merge,
@@ -56,6 +60,8 @@ from buildsight.digital_twin.wall_bim import (
 )
 
 __all__ = [
+    "DigitalTwinBranchMergeResult",
+    "execute_digital_twin_branch_merge",
     "DigitalTwinBranchMergePlan",
     "plan_digital_twin_branch_merge",
     "find_common_ancestor",
