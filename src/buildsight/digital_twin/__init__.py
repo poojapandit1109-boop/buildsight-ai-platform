@@ -1,3 +1,12 @@
+from buildsight.digital_twin.audit_chain import (
+    GENESIS_HASH,
+    DigitalTwinAuditChain,
+    DigitalTwinAuditEvent,
+    append_digital_twin_audit_event,
+    create_digital_twin_audit_chain,
+    create_digital_twin_audit_event,
+    verify_digital_twin_audit_chain,
+)
 from buildsight.digital_twin.branch_analysis import (
     DigitalTwinBranchDivergenceReport,
     analyze_digital_twin_branch_divergence,
@@ -26,6 +35,11 @@ from buildsight.digital_twin.comparison import (
 from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
+)
+from buildsight.digital_twin.lifecycle_audit import (
+    append_compensation_audit_event,
+    append_merge_audit_event,
+    append_recovery_audit_event,
 )
 from buildsight.digital_twin.merge_execution import (
     DigitalTwinBranchMergeResult,
@@ -93,6 +107,16 @@ from buildsight.digital_twin.wall_bim import (
 )
 
 __all__ = [
+    "GENESIS_HASH",
+    "DigitalTwinAuditChain",
+    "DigitalTwinAuditEvent",
+    "append_digital_twin_audit_event",
+    "create_digital_twin_audit_chain",
+    "create_digital_twin_audit_event",
+    "verify_digital_twin_audit_chain",
+    "append_compensation_audit_event",
+    "append_merge_audit_event",
+    "append_recovery_audit_event",
     "DigitalTwinBranchMergeResult",
     "execute_digital_twin_branch_merge",
     "DigitalTwinBranchMergePlan",

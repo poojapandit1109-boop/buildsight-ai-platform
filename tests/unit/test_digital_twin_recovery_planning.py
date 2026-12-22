@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -7,12 +8,23 @@ from buildsight.digital_twin import (
     DigitalTwinRecoveryPlan,
     plan_digital_twin_merge_recovery,
 )
+from buildsight.digital_twin.audit_chain import (
+    GENESIS_HASH,
+    create_digital_twin_audit_chain,
+    create_digital_twin_audit_event,
+    verify_digital_twin_audit_chain,
+)
 from buildsight.digital_twin.building_spatial_validation import (
     BuildingSpatialBounds,
     SpatialFindingCode,
     SpatialFindingSeverity,
     SpatialValidationFinding,
     validate_building_spatial,
+)
+from buildsight.digital_twin.lifecycle_audit import (
+    append_compensation_audit_event,
+    append_merge_audit_event,
+    append_recovery_audit_event,
 )
 from buildsight.digital_twin.merge_execution import (
     execute_digital_twin_branch_merge,
@@ -1459,3 +1471,73 @@ def test_compensation_rejects_duplicate_execution(merged_data):
     _, plan, result = _execute_recovery_compensation(merged_data)
     with pytest.raises(ValueError, match="already been compensated"):
         execute_digital_twin_recovery_compensation(result.history, plan, version=7)
+
+
+# DAY 66 LIFECYCLE AUDIT INTEGRATION TESTS
+
+
+def test_audit_chain_tracks_real_merge_recovery_and_compensation(merged_data):
+    data = merged_data
+
+    initial_event = create_digital_twin_audit_event(
+        sequence_number=1,
+        event_type="merge",
+        snapshot_id=data["root"].snapshot_id,
+        occurred_at=datetime(2026, 1, 1, tzinfo=UTC),
+        previous_hash=GENESIS_HASH,
+    )
+    original_chain = create_digital_twin_audit_chain((initial_event,))
+
+    merge_result = data["merge_result"]
+    after_merge = append_merge_audit_event(original_chain, merge_result)
+
+    recovery_execution = _make_recovery_execution_plan(data)
+    recovery_result = execute_digital_twin_recovery(
+        data["history"],
+        recovery_execution,
+        version=5,
+    )
+    after_recovery = append_recovery_audit_event(
+        after_merge,
+        recovery_result,
+    )
+
+    _, _, compensation_result = _execute_recovery_compensation(data)
+    complete_chain = append_compensation_audit_event(
+        after_recovery,
+        compensation_result,
+    )
+
+    assert len(original_chain.events) == 1
+    assert len(complete_chain.events) == 4
+    assert verify_digital_twin_audit_chain(complete_chain)
+
+    merge_event, recovery_event, compensation_event = complete_chain.events[1:]
+
+    assert merge_event.sequence_number == 2
+    assert merge_event.event_type == "merge"
+    assert merge_event.snapshot_id == merge_result.merged_snapshot.snapshot_id
+    assert set(merge_event.related_snapshot_ids) == {
+        merge_result.plan.divergence.first_snapshot_id,
+        merge_result.plan.divergence.second_snapshot_id,
+    }
+
+    assert recovery_event.sequence_number == 3
+    assert recovery_event.event_type == "recovery"
+    assert recovery_event.snapshot_id == recovery_result.recovered_snapshot.snapshot_id
+    assert set(recovery_event.related_snapshot_ids) == {
+        recovery_result.provenance.merge_result_snapshot_id,
+        recovery_result.provenance.recovery_target_snapshot_id,
+    }
+
+    assert compensation_event.sequence_number == 4
+    assert compensation_event.event_type == "compensation"
+    assert compensation_event.snapshot_id == compensation_result.compensated_snapshot.snapshot_id
+    assert set(compensation_event.related_snapshot_ids) == {
+        compensation_result.provenance.original_merge_result_snapshot_id,
+        compensation_result.provenance.recovery_result_snapshot_id,
+    }
+
+    assert merge_event.previous_hash == initial_event.event_hash
+    assert recovery_event.previous_hash == merge_event.event_hash
+    assert compensation_event.previous_hash == recovery_event.event_hash
