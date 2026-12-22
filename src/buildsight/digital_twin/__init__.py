@@ -7,6 +7,13 @@ from buildsight.digital_twin.audit_chain import (
     create_digital_twin_audit_event,
     verify_digital_twin_audit_chain,
 )
+from buildsight.digital_twin.audit_reporting import (
+    ALL_AUDIT_EVENT_TYPES,
+    DigitalTwinAuditComplianceReport,
+    DigitalTwinAuditQuery,
+    generate_digital_twin_audit_compliance_report,
+    query_digital_twin_audit_events,
+)
 from buildsight.digital_twin.branch_analysis import (
     DigitalTwinBranchDivergenceReport,
     analyze_digital_twin_branch_divergence,
@@ -107,6 +114,11 @@ from buildsight.digital_twin.wall_bim import (
 )
 
 __all__ = [
+    "query_digital_twin_audit_events",
+    "generate_digital_twin_audit_compliance_report",
+    "DigitalTwinAuditQuery",
+    "DigitalTwinAuditComplianceReport",
+    "ALL_AUDIT_EVENT_TYPES",
     "GENESIS_HASH",
     "DigitalTwinAuditChain",
     "DigitalTwinAuditEvent",
