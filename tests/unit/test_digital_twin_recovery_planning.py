@@ -17,6 +17,13 @@ from buildsight.digital_twin.building_spatial_validation import (
 from buildsight.digital_twin.merge_execution import (
     execute_digital_twin_branch_merge,
 )
+from buildsight.digital_twin.recovery_compensation import (
+    execute_digital_twin_recovery_compensation,
+)
+from buildsight.digital_twin.recovery_compensation_planning import (
+    DigitalTwinRecoveryCompensationPlan,
+    plan_digital_twin_recovery_compensation,
+)
 from buildsight.digital_twin.recovery_execution import (
     execute_digital_twin_recovery,
 )
@@ -952,7 +959,7 @@ def test_execution_plan_rejects_duplicate_element_operations(merged_data):
             recovery_target_snapshot_id=execution.recovery_target_snapshot_id,
             recovery_target_version=execution.recovery_target_version,
             readiness_status=execution.readiness_status,
-            operations=(operation, operation),
+            operations=(operation, operation.model_copy(update={"operation_id": uuid4()})),
         )
 
 
@@ -1155,3 +1162,300 @@ def test_history_rejects_recovery_result_that_differs_from_target(merged_data):
             result.history.merge_records,
             result.history.recovery_records,
         )
+
+
+# DAY 65 RECOVERY COMPENSATION EXECUTION TESTS
+
+
+def _execute_recovery_compensation(data):
+    recovery_result, compensation_plan = _make_recovery_compensation_plan(data)
+
+    compensation_result = execute_digital_twin_recovery_compensation(
+        recovery_result.history,
+        compensation_plan,
+        version=6,
+    )
+
+    return recovery_result, compensation_plan, compensation_result
+
+
+def test_executes_recovery_compensation_and_restores_original_state(merged_data):
+    data = merged_data
+    recovery_result, compensation_plan, result = _execute_recovery_compensation(data)
+
+    original_elements = data["merged"].building_model.elements
+
+    assert result.compensated_snapshot.version == 6
+    assert result.compensated_snapshot.building_model.elements == original_elements
+    assert result.compensation_plan == compensation_plan
+    assert result.provenance.original_merge_result_snapshot_id == data["merged"].snapshot_id
+    assert (
+        result.provenance.recovery_result_snapshot_id
+        == recovery_result.recovered_snapshot.snapshot_id
+    )
+    assert result.provenance.resulting_snapshot_id == result.compensated_snapshot.snapshot_id
+    assert result.provenance.resulting_version == 6
+
+
+def test_compensation_preserves_snapshot_history_and_lineage(merged_data):
+    data = merged_data
+    recovery_result, _, result = _execute_recovery_compensation(data)
+
+    entries_by_id = {entry.snapshot.snapshot_id: entry for entry in result.history.entries}
+
+    original_id = data["merged"].snapshot_id
+    recovery_id = recovery_result.recovered_snapshot.snapshot_id
+    compensation_id = result.compensated_snapshot.snapshot_id
+
+    assert original_id in entries_by_id
+    assert recovery_id in entries_by_id
+    assert compensation_id in entries_by_id
+    assert entries_by_id[compensation_id].parent_snapshot_id == recovery_id
+    assert entries_by_id[recovery_id].parent_snapshot_id == original_id
+    assert len(result.history.compensation_records) == 1
+    assert result.history.compensation_records[0] == result.provenance
+
+
+def test_compensation_provenance_records_operations_and_affected_elements(merged_data):
+    _, plan, result = _execute_recovery_compensation(merged_data)
+
+    assert result.provenance.operation_ids == tuple(
+        operation.operation_id for operation in plan.operations
+    )
+    assert result.provenance.affected_element_ids == tuple(
+        operation.element_id for operation in plan.operations
+    )
+
+
+def test_compensation_execution_does_not_mutate_source_history(merged_data):
+    recovery_result, compensation_plan = _make_recovery_compensation_plan(merged_data)
+
+    history_before = recovery_result.history.model_dump(mode="json")
+
+    execute_digital_twin_recovery_compensation(
+        recovery_result.history,
+        compensation_plan,
+        version=6,
+    )
+
+    assert recovery_result.history.model_dump(mode="json") == history_before
+
+
+def test_compensation_result_is_immutable(merged_data):
+    _, _, result = _execute_recovery_compensation(merged_data)
+
+    with pytest.raises(ValidationError):
+        result.compensated_snapshot = result.compensated_snapshot
+
+    with pytest.raises(ValidationError):
+        result.provenance.resulting_version = 999
+
+
+# DAY 65 RECOVERY COMPENSATION PLANNING TESTS
+
+
+def _make_recovery_compensation_plan(data):
+    recovery_execution = _make_recovery_execution_plan(data)
+    recovery_result = execute_digital_twin_recovery(
+        data["history"],
+        recovery_execution,
+        version=5,
+    )
+    compensation_plan = plan_digital_twin_recovery_compensation(
+        recovery_result.history,
+        recovery_result.recovered_snapshot.snapshot_id,
+    )
+    return recovery_result, compensation_plan
+
+
+def test_plans_compensation_to_restore_original_merge_element(merged_data):
+    data = merged_data
+    recovery_result, plan = _make_recovery_compensation_plan(data)
+
+    assert plan.original_merge_result_snapshot_id == data["merged"].snapshot_id
+    assert plan.recovery_result_snapshot_id == recovery_result.recovered_snapshot.snapshot_id
+    assert len(plan.operations) == 1
+
+    operation = plan.operations[0]
+    original_element = data["merged"].building_model.elements[0]
+    recovered_element = recovery_result.recovered_snapshot.building_model.elements[0]
+
+    assert operation.operation_type == RecoveryOperationType.RESTORE
+    assert operation.element_id == original_element.element_id
+    assert operation.expected_current_element == recovered_element
+    assert operation.target_element == original_element
+
+
+def test_compensation_plan_is_deterministic(merged_data):
+    data = merged_data
+    recovery_result = execute_digital_twin_recovery(
+        data["history"],
+        _make_recovery_execution_plan(data),
+        version=5,
+    )
+
+    first_plan = plan_digital_twin_recovery_compensation(
+        recovery_result.history,
+        recovery_result.recovered_snapshot.snapshot_id,
+    )
+    second_plan = plan_digital_twin_recovery_compensation(
+        recovery_result.history,
+        recovery_result.recovered_snapshot.snapshot_id,
+    )
+
+    assert first_plan == second_plan
+    assert tuple(operation.operation_id for operation in first_plan.operations) == tuple(
+        operation.operation_id for operation in second_plan.operations
+    )
+
+
+def test_compensation_operation_ids_are_deterministic(merged_data):
+    data = merged_data
+    recovery_result, first_plan = _make_recovery_compensation_plan(data)
+
+    second_plan = plan_digital_twin_recovery_compensation(
+        recovery_result.history,
+        recovery_result.recovered_snapshot.snapshot_id,
+    )
+
+    assert tuple(operation.operation_id for operation in first_plan.operations) == tuple(
+        operation.operation_id for operation in second_plan.operations
+    )
+
+
+def test_compensation_planning_does_not_mutate_history(merged_data):
+    data = merged_data
+    recovery_result = execute_digital_twin_recovery(
+        data["history"],
+        _make_recovery_execution_plan(data),
+        version=5,
+    )
+
+    history_before = recovery_result.history.model_dump(mode="json")
+
+    plan_digital_twin_recovery_compensation(
+        recovery_result.history,
+        recovery_result.recovered_snapshot.snapshot_id,
+    )
+
+    assert recovery_result.history.model_dump(mode="json") == history_before
+
+
+def test_compensation_plan_is_immutable(merged_data):
+    _, plan = _make_recovery_compensation_plan(merged_data)
+
+    with pytest.raises(ValidationError):
+        plan.recovery_result_version = 999
+
+
+def test_compensation_planning_rejects_unknown_recovery_snapshot(merged_data):
+    data = merged_data
+
+    with pytest.raises(
+        ValueError,
+        match="exactly one recorded recovery execution",
+    ):
+        plan_digital_twin_recovery_compensation(
+            data["history"],
+            uuid4(),
+        )
+
+
+def test_compensation_planning_rejects_history_without_recovery(merged_data):
+    data = merged_data
+
+    with pytest.raises(
+        ValueError,
+        match="exactly one recorded recovery execution",
+    ):
+        plan_digital_twin_recovery_compensation(
+            data["history"],
+            data["merged"].snapshot_id,
+        )
+
+
+def test_compensation_planning_rejects_invalid_history_type():
+    with pytest.raises(TypeError, match="history must"):
+        plan_digital_twin_recovery_compensation(object(), uuid4())
+
+
+def test_compensation_planning_rejects_invalid_snapshot_id_type(merged_data):
+    data = merged_data
+    recovery_result = execute_digital_twin_recovery(
+        data["history"],
+        _make_recovery_execution_plan(data),
+        version=5,
+    )
+
+    with pytest.raises(TypeError, match="recovery_result_snapshot_id must be a UUID"):
+        plan_digital_twin_recovery_compensation(
+            recovery_result.history,
+            "not-a-uuid",
+        )
+
+
+def test_compensation_plan_rejects_duplicate_element_operations(merged_data):
+    _, plan = _make_recovery_compensation_plan(merged_data)
+    operation = plan.operations[0]
+    duplicate_element_operation = operation.model_copy(update={"operation_id": uuid4()})
+
+    with pytest.raises(ValidationError, match="one compensation operation"):
+        DigitalTwinRecoveryCompensationPlan(
+            original_merge_result_snapshot_id=plan.original_merge_result_snapshot_id,
+            original_merge_result_version=plan.original_merge_result_version,
+            recovery_result_snapshot_id=plan.recovery_result_snapshot_id,
+            recovery_result_version=plan.recovery_result_version,
+            operations=(operation, duplicate_element_operation),
+        )
+
+
+# DAY 65 RECOVERY COMPENSATION VALIDATION TESTS
+
+
+def test_compensation_rejects_invalid_history_type(merged_data):
+    _, plan = _make_recovery_compensation_plan(merged_data)
+    with pytest.raises(TypeError, match="history must be"):
+        execute_digital_twin_recovery_compensation(None, plan, version=6)
+
+
+def test_compensation_rejects_invalid_plan_type(merged_data):
+    recovery_result, _ = _make_recovery_compensation_plan(merged_data)
+    with pytest.raises(TypeError, match="compensation_plan must be"):
+        execute_digital_twin_recovery_compensation(recovery_result.history, None, version=6)
+
+
+@pytest.mark.parametrize("invalid_version", [True, False, 6.0, "6", None])
+def test_compensation_rejects_non_integer_versions(merged_data, invalid_version):
+    recovery_result, plan = _make_recovery_compensation_plan(merged_data)
+    with pytest.raises(ValueError, match="version must be an integer"):
+        execute_digital_twin_recovery_compensation(
+            recovery_result.history, plan, version=invalid_version
+        )
+
+
+def test_compensation_rejects_version_not_greater_than_history(merged_data):
+    recovery_result, plan = _make_recovery_compensation_plan(merged_data)
+    with pytest.raises(ValueError, match="version must exceed"):
+        execute_digital_twin_recovery_compensation(recovery_result.history, plan, version=5)
+
+
+def test_compensation_rejects_version_above_supported_maximum(merged_data):
+    recovery_result, plan = _make_recovery_compensation_plan(merged_data)
+    with pytest.raises(ValueError, match="supported maximum"):
+        execute_digital_twin_recovery_compensation(
+            recovery_result.history, plan, version=1_000_000_001
+        )
+
+
+def test_compensation_rejects_altered_plan(merged_data):
+    recovery_result, plan = _make_recovery_compensation_plan(merged_data)
+    altered_operation = plan.operations[0].model_copy(update={"operation_id": uuid4()})
+    altered_plan = plan.model_copy(update={"operations": (altered_operation, *plan.operations[1:])})
+    with pytest.raises(ValueError, match="stale or does not match"):
+        execute_digital_twin_recovery_compensation(recovery_result.history, altered_plan, version=6)
+
+
+def test_compensation_rejects_duplicate_execution(merged_data):
+    _, plan, result = _execute_recovery_compensation(merged_data)
+    with pytest.raises(ValueError, match="already been compensated"):
+        execute_digital_twin_recovery_compensation(result.history, plan, version=7)

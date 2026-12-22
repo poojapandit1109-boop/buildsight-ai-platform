@@ -44,6 +44,15 @@ from buildsight.digital_twin.navigation import (
     get_snapshot,
     get_snapshot_lineage,
 )
+from buildsight.digital_twin.recovery_compensation import (
+    DigitalTwinRecoveryCompensationResult,
+    execute_digital_twin_recovery_compensation,
+)
+from buildsight.digital_twin.recovery_compensation_planning import (
+    DigitalTwinRecoveryCompensationOperation,
+    DigitalTwinRecoveryCompensationPlan,
+    plan_digital_twin_recovery_compensation,
+)
 from buildsight.digital_twin.recovery_execution import (
     DigitalTwinRecoveryExecutionResult,
     execute_digital_twin_recovery,
@@ -100,6 +109,11 @@ __all__ = [
     "BuildingElementPlacement",
     "BuildingSpatialBounds",
     "BuildingSpatialValidationReport",
+    "DigitalTwinRecoveryCompensationOperation",
+    "DigitalTwinRecoveryCompensationPlan",
+    "DigitalTwinRecoveryCompensationResult",
+    "execute_digital_twin_recovery_compensation",
+    "plan_digital_twin_recovery_compensation",
     "DigitalTwinRecoveryExecutionResult",
     "execute_digital_twin_recovery",
     "DigitalTwinRecoveryExecutionPlan",
