@@ -1,3 +1,8 @@
+from buildsight.digital_twin.branch_analysis import (
+    DigitalTwinBranchDivergenceReport,
+    analyze_digital_twin_branch_divergence,
+    find_common_ancestor,
+)
 from buildsight.digital_twin.branching import fork_digital_twin_snapshot
 from buildsight.digital_twin.building_assembly import (
     BuildingAssemblyRequest,
@@ -47,6 +52,9 @@ from buildsight.digital_twin.wall_bim import (
 )
 
 __all__ = [
+    "find_common_ancestor",
+    "analyze_digital_twin_branch_divergence",
+    "DigitalTwinBranchDivergenceReport",
     "DigitalTwinComparisonReport",
     "DigitalTwinElementChange",
     "DigitalTwinElementChangeType",
