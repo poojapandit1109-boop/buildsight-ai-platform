@@ -44,6 +44,10 @@ from buildsight.digital_twin.navigation import (
     get_snapshot,
     get_snapshot_lineage,
 )
+from buildsight.digital_twin.recovery_execution import (
+    DigitalTwinRecoveryExecutionResult,
+    execute_digital_twin_recovery,
+)
 from buildsight.digital_twin.recovery_execution_planning import (
     DigitalTwinRecoveryExecutionPlan,
     DigitalTwinRecoveryOperation,
@@ -68,6 +72,7 @@ from buildsight.digital_twin.snapshot import (
 )
 from buildsight.digital_twin.version_history import (
     DigitalTwinMergeProvenance,
+    DigitalTwinRecoveryProvenance,
     DigitalTwinSnapshotHistoryEntry,
     DigitalTwinVersionHistory,
     create_digital_twin_version_history,
@@ -95,6 +100,8 @@ __all__ = [
     "BuildingElementPlacement",
     "BuildingSpatialBounds",
     "BuildingSpatialValidationReport",
+    "DigitalTwinRecoveryExecutionResult",
+    "execute_digital_twin_recovery",
     "DigitalTwinRecoveryExecutionPlan",
     "DigitalTwinRecoveryOperation",
     "RecoveryOperationType",
@@ -109,6 +116,7 @@ __all__ = [
     "assess_digital_twin_recovery_readiness",
     "DigitalTwinSnapshot",
     "DigitalTwinMergeProvenance",
+    "DigitalTwinRecoveryProvenance",
     "DigitalTwinSnapshotHistoryEntry",
     "DigitalTwinVersionHistory",
     "ElementBoundingBox3D",

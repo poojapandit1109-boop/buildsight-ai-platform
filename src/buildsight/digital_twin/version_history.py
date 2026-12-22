@@ -71,6 +71,51 @@ class DigitalTwinMergeProvenance(BaseModel):
         return self
 
 
+class DigitalTwinRecoveryProvenance(BaseModel):
+    """Immutable audit record describing an executed snapshot recovery."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    merge_result_snapshot_id: UUID
+    merge_result_version: int = Field(gt=0)
+    recovery_target_snapshot_id: UUID
+    recovery_target_version: int = Field(gt=0)
+    resulting_snapshot_id: UUID
+    resulting_version: int = Field(gt=0)
+    operation_ids: tuple[UUID, ...] = ()
+    affected_element_ids: tuple[UUID, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_recovery_identities(self):
+        snapshot_ids = (
+            self.merge_result_snapshot_id,
+            self.recovery_target_snapshot_id,
+            self.resulting_snapshot_id,
+        )
+
+        if len(snapshot_ids) != len(set(snapshot_ids)):
+            raise ValueError("Recovery provenance snapshot identities must be distinct.")
+
+        if self.merge_result_version <= self.recovery_target_version:
+            raise ValueError("Merge result version must exceed recovery target version.")
+
+        if self.resulting_version <= self.merge_result_version:
+            raise ValueError("Recovery result version must exceed merge result version.")
+
+        if len(self.operation_ids) != len(set(self.operation_ids)):
+            raise ValueError("Recovery provenance operation IDs must be unique.")
+
+        if len(self.affected_element_ids) != len(set(self.affected_element_ids)):
+            raise ValueError("Recovery provenance affected element IDs must be unique.")
+
+        if len(self.operation_ids) != len(self.affected_element_ids):
+            raise ValueError(
+                "Recovery provenance must contain one operation ID per affected element."
+            )
+
+        return self
+
+
 class DigitalTwinVersionHistory(BaseModel):
     """Immutable, single-root version tree for one building model."""
 
@@ -82,6 +127,7 @@ class DigitalTwinVersionHistory(BaseModel):
         max_length=MAX_VERSION_HISTORY_ENTRIES,
     )
     merge_records: tuple[DigitalTwinMergeProvenance, ...] = ()
+    recovery_records: tuple[DigitalTwinRecoveryProvenance, ...] = ()
 
     @model_validator(mode="after")
     def validate_history_lineage(self):
@@ -195,12 +241,102 @@ class DigitalTwinVersionHistory(BaseModel):
             ):
                 raise ValueError("Common ancestor must be an ancestor of both source snapshots.")
 
+        recorded_recovery_results = set()
+
+        def is_ancestor(ancestor_id, descendant_entry):
+            current = descendant_entry
+
+            while current.parent_snapshot_id is not None:
+                if current.parent_snapshot_id == ancestor_id:
+                    return True
+
+                current = entries_by_id[current.parent_snapshot_id]
+
+            return False
+
+        for record in self.recovery_records:
+            if record.resulting_snapshot_id in recorded_recovery_results:
+                raise ValueError("A resulting snapshot can have only one recovery record.")
+
+            if record.resulting_snapshot_id in recorded_results:
+                raise ValueError("A snapshot cannot have both merge and recovery result records.")
+
+            recorded_recovery_results.add(record.resulting_snapshot_id)
+
+            references = (
+                (
+                    record.merge_result_snapshot_id,
+                    record.merge_result_version,
+                    "merge result",
+                ),
+                (
+                    record.recovery_target_snapshot_id,
+                    record.recovery_target_version,
+                    "recovery target",
+                ),
+                (
+                    record.resulting_snapshot_id,
+                    record.resulting_version,
+                    "recovery result",
+                ),
+            )
+
+            referenced_entries = {}
+
+            for snapshot_id, expected_version, label in references:
+                referenced_entry = entries_by_id.get(snapshot_id)
+
+                if referenced_entry is None:
+                    raise ValueError(f"Recovery provenance {label} snapshot must exist in history.")
+
+                if referenced_entry.snapshot.version != expected_version:
+                    raise ValueError(f"Recovery provenance {label} version does not match history.")
+
+                if referenced_entry.snapshot.building_model.model_id != self.model_id:
+                    raise ValueError(
+                        "Every recovery provenance snapshot must belong to the history model."
+                    )
+
+                referenced_entries[label] = referenced_entry
+
+            result_entry = referenced_entries["recovery result"]
+
+            if result_entry.parent_snapshot_id != record.merge_result_snapshot_id:
+                raise ValueError(
+                    "Recovery result must use the merge result snapshot as its parent."
+                )
+
+            if not is_ancestor(
+                record.recovery_target_snapshot_id,
+                referenced_entries["merge result"],
+            ):
+                raise ValueError(
+                    "Recovery target must be an ancestor of the merge result snapshot."
+                )
+
+            target_elements = {
+                element.element_id: element
+                for element in referenced_entries[
+                    "recovery target"
+                ].snapshot.building_model.elements
+            }
+            result_elements = {
+                element.element_id: element
+                for element in result_entry.snapshot.building_model.elements
+            }
+
+            if result_elements != target_elements:
+                raise ValueError(
+                    "Recovery result elements must match the recovery target snapshot."
+                )
+
         return self
 
 
 def create_digital_twin_version_history(
     entries: tuple[DigitalTwinSnapshotHistoryEntry, ...],
     merge_records: tuple[DigitalTwinMergeProvenance, ...] = (),
+    recovery_records: tuple[DigitalTwinRecoveryProvenance, ...] = (),
 ) -> DigitalTwinVersionHistory:
     """Create a validated version history without mutating its entries."""
 
@@ -221,10 +357,20 @@ def create_digital_twin_version_history(
         if not isinstance(record, DigitalTwinMergeProvenance):
             raise TypeError("Every merge record must be a DigitalTwinMergeProvenance instance.")
 
+    if not isinstance(recovery_records, (tuple, list)):
+        raise TypeError("recovery_records must be a tuple or list of provenance records.")
+
+    for record in recovery_records:
+        if not isinstance(record, DigitalTwinRecoveryProvenance):
+            raise TypeError(
+                "Every recovery record must be a DigitalTwinRecoveryProvenance instance."
+            )
+
     model_id = entries[0].snapshot.building_model.model_id
 
     return DigitalTwinVersionHistory(
         model_id=model_id,
         entries=tuple(entries),
         merge_records=tuple(merge_records),
+        recovery_records=tuple(recovery_records),
     )

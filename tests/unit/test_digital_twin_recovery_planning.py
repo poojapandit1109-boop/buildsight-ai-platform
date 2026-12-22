@@ -17,6 +17,9 @@ from buildsight.digital_twin.building_spatial_validation import (
 from buildsight.digital_twin.merge_execution import (
     execute_digital_twin_branch_merge,
 )
+from buildsight.digital_twin.recovery_execution import (
+    execute_digital_twin_recovery,
+)
 from buildsight.digital_twin.recovery_execution_planning import (
     DigitalTwinRecoveryExecutionPlan,
     DigitalTwinRecoveryOperation,
@@ -950,4 +953,205 @@ def test_execution_plan_rejects_duplicate_element_operations(merged_data):
             recovery_target_version=execution.recovery_target_version,
             readiness_status=execution.readiness_status,
             operations=(operation, operation),
+        )
+
+
+# DAY 64 RECOVERY EXECUTION TESTS
+
+
+def _make_recovery_execution_plan(data):
+    recovery_plan, readiness_report = _make_recovery_execution_inputs(data)
+    return plan_digital_twin_recovery_execution(recovery_plan, readiness_report)
+
+
+def test_executes_recovery_into_new_snapshot(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    result = execute_digital_twin_recovery(
+        data["history"],
+        execution,
+        version=5,
+    )
+
+    recovered_elements = {
+        element.element_id: element for element in result.recovered_snapshot.building_model.elements
+    }
+    target_elements = {
+        element.element_id: element for element in data["first"].building_model.elements
+    }
+
+    assert recovered_elements == target_elements
+    assert result.recovered_snapshot.snapshot_id != data["merged"].snapshot_id
+    assert result.recovered_snapshot.version == 5
+    assert (
+        result.recovered_snapshot.building_model.model_id == data["merged"].building_model.model_id
+    )
+
+
+def test_recovery_result_is_child_of_merge_result(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    result = execute_digital_twin_recovery(data["history"], execution, version=5)
+
+    recovered_entry = next(
+        entry
+        for entry in result.history.entries
+        if entry.snapshot.snapshot_id == result.recovered_snapshot.snapshot_id
+    )
+
+    assert recovered_entry.parent_snapshot_id == data["merged"].snapshot_id
+
+
+def test_recovery_records_complete_audit_provenance(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    result = execute_digital_twin_recovery(data["history"], execution, version=5)
+
+    assert len(result.history.merge_records) == len(data["history"].merge_records)
+    assert len(result.history.recovery_records) == 1
+    assert result.provenance == result.history.recovery_records[0]
+    assert result.provenance.merge_result_snapshot_id == data["merged"].snapshot_id
+    assert result.provenance.recovery_target_snapshot_id == execution.recovery_target_snapshot_id
+    assert result.provenance.resulting_snapshot_id == result.recovered_snapshot.snapshot_id
+    assert result.provenance.operation_ids == tuple(
+        operation.operation_id for operation in execution.operations
+    )
+    assert result.provenance.affected_element_ids == tuple(
+        operation.element_id for operation in execution.operations
+    )
+
+
+def test_recovery_preserves_existing_history_and_snapshots(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    history_before = data["history"].model_dump(mode="json")
+    snapshots_before = tuple(
+        entry.snapshot.model_dump(mode="json") for entry in data["history"].entries
+    )
+
+    result = execute_digital_twin_recovery(data["history"], execution, version=5)
+
+    assert data["history"].model_dump(mode="json") == history_before
+    assert (
+        tuple(entry.snapshot.model_dump(mode="json") for entry in data["history"].entries)
+        == snapshots_before
+    )
+    assert len(result.history.entries) == len(data["history"].entries) + 1
+
+
+def test_recovery_rejects_stale_or_altered_operations(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+    operation = execution.operations[0]
+
+    altered_operation = operation.model_copy(
+        update={"target_element": operation.expected_current_element}
+    )
+    altered_plan = execution.model_copy(update={"operations": (altered_operation,)})
+
+    with pytest.raises(ValueError, match="does not match the current recovery state"):
+        execute_digital_twin_recovery(data["history"], altered_plan, version=5)
+
+
+def test_recovery_rejects_wrong_merge_result_version(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+    altered_plan = execution.model_copy(
+        update={"merge_result_version": execution.merge_result_version + 1}
+    )
+
+    with pytest.raises(ValueError, match="merge result version is stale"):
+        execute_digital_twin_recovery(data["history"], altered_plan, version=5)
+
+
+def test_recovery_rejects_unknown_snapshot(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+    altered_plan = execution.model_copy(update={"merge_result_snapshot_id": uuid4()})
+
+    with pytest.raises((KeyError, ValueError)):
+        execute_digital_twin_recovery(data["history"], altered_plan, version=5)
+
+
+@pytest.mark.parametrize("version", [0, 4, 1_000_000_001])
+def test_recovery_rejects_invalid_result_version(merged_data, version):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    with pytest.raises(ValueError, match="version must exceed all existing versions"):
+        execute_digital_twin_recovery(data["history"], execution, version=version)
+
+
+def test_recovery_rejects_boolean_result_version(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    with pytest.raises(TypeError, match="version must be an integer"):
+        execute_digital_twin_recovery(data["history"], execution, version=True)
+
+
+def test_recovery_rejects_invalid_history_type(merged_data):
+    execution = _make_recovery_execution_plan(merged_data)
+
+    with pytest.raises(TypeError, match="history must"):
+        execute_digital_twin_recovery(object(), execution, version=5)
+
+
+def test_recovery_rejects_invalid_execution_plan_type(merged_data):
+    with pytest.raises(TypeError, match="execution_plan must"):
+        execute_digital_twin_recovery(merged_data["history"], object(), version=5)
+
+
+def test_recovered_snapshot_spatial_report_matches_recovered_model(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    result = execute_digital_twin_recovery(data["history"], execution, version=5)
+
+    spatial = result.recovered_snapshot.spatial_validation_report
+    model = result.recovered_snapshot.building_model
+
+    assert spatial.model_id == model.model_id
+    assert spatial.unit == model.unit
+    assert {item.element_id for item in spatial.element_bounds} == {
+        element.element_id for element in model.elements
+    }
+
+
+def test_history_rejects_recovery_result_that_differs_from_target(merged_data):
+    data = merged_data
+    execution = _make_recovery_execution_plan(data)
+
+    result = execute_digital_twin_recovery(
+        data["history"],
+        execution,
+        version=5,
+    )
+
+    inconsistent_snapshot = result.recovered_snapshot.model_copy(
+        update={"building_model": data["merged"].building_model}
+    )
+
+    inconsistent_entries = tuple(
+        DigitalTwinSnapshotHistoryEntry(
+            snapshot=inconsistent_snapshot,
+            parent_snapshot_id=entry.parent_snapshot_id,
+        )
+        if entry.snapshot.snapshot_id == result.recovered_snapshot.snapshot_id
+        else entry
+        for entry in result.history.entries
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Recovery result elements must match the recovery target snapshot",
+    ):
+        create_digital_twin_version_history(
+            inconsistent_entries,
+            result.history.merge_records,
+            result.history.recovery_records,
         )
