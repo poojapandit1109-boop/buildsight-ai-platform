@@ -48,6 +48,14 @@ from buildsight.digital_twin.recovery_planning import (
     DigitalTwinRecoveryPlan,
     plan_digital_twin_merge_recovery,
 )
+from buildsight.digital_twin.recovery_readiness import (
+    DigitalTwinRecoveryFinding,
+    DigitalTwinRecoveryReadinessReport,
+    RecoveryReadinessFindingCode,
+    RecoveryReadinessSeverity,
+    RecoveryReadinessStatus,
+    assess_digital_twin_recovery_readiness,
+)
 from buildsight.digital_twin.snapshot import (
     DigitalTwinSnapshot,
     create_digital_twin_snapshot,
@@ -83,6 +91,12 @@ __all__ = [
     "BuildingSpatialValidationReport",
     "DigitalTwinRecoveryPlan",
     "plan_digital_twin_merge_recovery",
+    "DigitalTwinRecoveryFinding",
+    "DigitalTwinRecoveryReadinessReport",
+    "RecoveryReadinessFindingCode",
+    "RecoveryReadinessSeverity",
+    "RecoveryReadinessStatus",
+    "assess_digital_twin_recovery_readiness",
     "DigitalTwinSnapshot",
     "DigitalTwinMergeProvenance",
     "DigitalTwinSnapshotHistoryEntry",
