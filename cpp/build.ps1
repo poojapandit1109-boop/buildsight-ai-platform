@@ -3,9 +3,14 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path $PSScriptRoot -Parent
 Set-Location $ProjectRoot
 
-$Compiler = "C:\msys64\ucrt64\bin\g++.exe"
-$Archiver = "C:\msys64\ucrt64\bin\ar.exe"
-$RuntimeDir = "C:\msys64\ucrt64\bin"
+$MsysRoot = if ($env:BUILDSIGHT_MSYS2_ROOT) {
+    $env:BUILDSIGHT_MSYS2_ROOT
+} else {
+    "C:\msys64"
+}
+$Compiler = Join-Path $MsysRoot "ucrt64\bin\g++.exe"
+$Archiver = Join-Path $MsysRoot "ucrt64\bin\ar.exe"
+$RuntimeDir = Join-Path $MsysRoot "ucrt64\bin"
 $BuildDir = "cpp\build"
 
 if (-not (Test-Path $Compiler)) {

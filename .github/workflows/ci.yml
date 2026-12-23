@@ -1,4 +1,4 @@
-﻿name: BuildSight CI
+name: BuildSight CI
 
 on:
   push:
@@ -28,6 +28,7 @@ jobs:
           cache: pip
 
       - name: Set up MSYS2 UCRT64
+        id: msys2
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -41,6 +42,8 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Build native geometry and run native tests
+        env:
+          BUILDSIGHT_MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -52,7 +55,7 @@ jobs:
       - name: Configure native runtime
         shell: pwsh
         run: |
-          "BUILDSIGHT_NATIVE_RUNTIME_DIR=C:\msys64\ucrt64\bin" |
+          "BUILDSIGHT_NATIVE_RUNTIME_DIR=${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin" |
             Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Ruff lint
