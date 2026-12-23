@@ -1,0 +1,71 @@
+﻿name: BuildSight CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-validation:
+    name: Windows Python and Native C++ Validation
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Set up MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Install Python project and development dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Build native geometry and run native tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          ./cpp/build.ps1
+          if ($LASTEXITCODE -ne 0) {
+            throw "Native C++ build failed."
+          }
+
+      - name: Configure native runtime
+        shell: pwsh
+        run: |
+          "BUILDSIGHT_NATIVE_RUNTIME_DIR=C:\msys64\ucrt64\bin" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Ruff lint
+        shell: pwsh
+        run: |
+          python -m ruff check .
+
+      - name: Compile Python source and tests
+        shell: pwsh
+        run: |
+          python -m compileall -q src tests
+
+      - name: Run full Python test suite
+        shell: pwsh
+        run: |
+          python -m pytest -q

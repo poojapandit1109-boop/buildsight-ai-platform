@@ -1,164 +1,296 @@
-﻿# BuildSight AI
+# BuildSight AI
 
 **Agentic Pre-Construction, Digital Twin & Quantity Estimation Platform**
 
-BuildSight AI is a portfolio engineering project that explores how autonomous
-AI agents, computer vision, computational geometry, and spatial reasoning
-can support construction pre-construction workflows.
+BuildSight AI is an engineering portfolio project exploring how computer
+vision, deterministic computational geometry, spatial reasoning, digital
+twins, and agent-assisted workflows can support construction pre-construction
+processes.
 
-## Planned capabilities
+The project combines Python application services with a native C++ geometry
+engine. Its emphasis is on deterministic calculations, explicit validation,
+traceable state transitions, evidence integrity, and human review where
+automated decisions require oversight.
 
-- Architectural drawing ingestion.
-- Computer vision-based drawing intelligence.
-- CAD drawing processing.
-- Deterministic geometry calculations using C++.
-- Python and C++ integration.
-- Spatial reasoning and 3D digital twin generation.
-- LangGraph-based multi-agent orchestration.
-- Human-in-the-loop estimator review.
-- Quantity takeoff and Bill of Quantities generation.
-- Evaluation, observability, and production reliability.
+## Project capabilities
+
+### Drawing intelligence and ingestion
+
+- Architectural drawing ingestion and document processing.
+- Drawing inspection, OCR, text extraction, dimensions, scale, and geometry
+  workflows.
+- Input validation and structured processing results.
+- API routes for drawing and inspection workflows.
+
+### Geometry and spatial computation
+
+- Python geometry and measurement modules.
+- Native C++20 geometry engine exposed through a C-compatible API and Python
+  `ctypes` integration.
+- Scalar and batch geometry operations.
+- Rectangle intersection, point containment, collection bounds, and spatial
+  indexing.
+- Deterministic validation and explicit error handling.
+
+### 3D digital twin
+
+- Structured 3D building elements and geometry validation.
+- Spatial validation for bounds, overlap, and boundary contact.
+- Snapshot history, navigation, and version comparison.
+- Deterministic merge, recovery planning, recovery execution, and compensation
+  workflows.
+- Provenance records for auditable state transitions.
+
+### Estimation and review
+
+- Quantity, material, and cost estimation pipeline components.
+- Explicit quantity status handling.
+- Configurable material consumption rules.
+- Human review workflows for uncertain or restricted decisions.
+- No silent inference of missing material properties or cost assumptions.
+
+### Evidence and governance
+
+- Digital twin audit-chain support.
+- Evidence package export and import.
+- Evidence integrity verification.
+- Evidence enforcement decisions, including allow, human review, and block.
+- Evidence analytics and dashboard API support.
+
+### API
+
+The FastAPI application currently registers routes for:
+
+- Health checks.
+- Tasks.
+- Drawings.
+- Inspection.
+- Digital twin evidence enforcement.
+
+Application construction is provided through `buildsight.api.app.create_app`.
+
+## Architecture
+
+```text
+BuildSight AI
+|
++-- API
+|   +-- FastAPI application
+|   +-- Health, task, drawing, inspection, evidence routes
+|
++-- Ingestion and Vision
+|   +-- Document and drawing processing
+|   +-- OCR and image analysis
+|
++-- Geometry
+|   +-- Python geometry
+|   +-- Native C++20 geometry
+|   +-- Spatial indexing
+|
++-- Digital Twin
+|   +-- 3D models and snapshots
+|   +-- History and comparison
+|   +-- Merge and recovery
+|   +-- Compensation and provenance
+|   +-- Evidence and integrity
+|
++-- Estimation and Review
+|   +-- Quantity and material calculations
+|   +-- Cost estimation
+|   +-- Human review
+|
++-- Reporting and Database
+```
 
 ## Technology
 
-- Python 3.13
-- FastAPI
-- Pydantic
-- LangGraph
-- OpenCV
-- PyTorch
-- C++
-- pybind11
-- ezdxf
-- IfcOpenShell
-- Three.js
-- Pytest
-- Ruff
+| Area | Technology |
+|---|---|
+| Language | Python 3.13 |
+| API | FastAPI |
+| Data validation | Pydantic |
+| Configuration | pydantic-settings |
+| Image processing | OpenCV, Pillow |
+| Document processing | pypdf, pypdfium2 |
+| OCR integration | Tesseract / pytesseract |
+| Native computation | C++20 |
+| Python-native integration | ctypes |
+| Testing | pytest |
+| Linting | Ruff |
+| Persistence configuration | SQLite by default |
 
-## Development principles
+## Repository structure
 
-- Mock mode by default.
-- No paid LLM API calls required for core development.
-- Deterministic geometry calculations.
-- Explicit human approval for uncertain estimates.
-- Test-driven development.
-- Reproducible and auditable outputs.
+```text
+.
+├── benchmarks/
+├── cpp/
+│   ├── include/
+│   ├── src/
+│   ├── tests/
+│   └── build.ps1
+├── data/
+├── docs/
+├── examples/
+├── reports/
+├── scripts/
+├── src/
+│   └── buildsight/
+│       ├── agents/
+│       ├── api/
+│       ├── core/
+│       ├── database/
+│       ├── digital_twin/
+│       ├── estimation/
+│       ├── geometry/
+│       ├── ingestion/
+│       ├── reporting/
+│       ├── review/
+│       └── vision/
+└── tests/
+```
 
-## Project status
+## Windows development setup
 
-Day 1: Repository and development environment setup.
+### Requirements
 
-## Native C++ Geometry Engine
+- Windows 10 or Windows 11.
+- Python 3.13.
+- Git.
+- MSYS2 UCRT64 with GCC/G++ for native geometry.
+- Tesseract OCR for OCR-dependent workflows.
 
-BuildSight AI includes a native C++20 geometry engine integrated with Python through a C-compatible API and ctypes.
+### 1. Clone and create the environment
 
-### Architecture
+```powershell
+git clone https://github.com/poojapandit1109-boop/buildsight-ai-platform.git
+cd buildsight-ai-platform
 
-- C++ geometry core: `cpp/src/geometry.cpp`
-- C API bridge: `cpp/src/geometry_c.cpp`
-- C++ headers: `cpp/include/buildsight/`
-- Python integration: `src/buildsight/native_geometry.py`
-- Native tests: `cpp/tests/`
-- Python tests: `tests/unit/test_native_geometry.py`
+py -3.13 -m venv .venv
 
-### Capabilities
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
 
-- 2D point validation and Euclidean distance.
-- Line segment validation and length.
-- Rectangle validation, width, height, area, and perimeter.
-- Safe C API error translation.
-- Python exception mapping for native errors.
+### 2. Configure the environment
 
-### Windows Build
+Copy the example configuration:
 
-Prerequisite: MSYS2 UCRT64 with GCC/G++ installed at `C:\msys64\ucrt64\bin`.
+```powershell
+Copy-Item .env.example .env
+```
 
-Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\cpp\build.ps1` from the project root.
+The default development configuration uses:
 
-### Validation
+```dotenv
+APP_NAME=BuildSight AI
+APP_ENV=development
+DEBUG=true
+LLM_PROVIDER=mock
+DATABASE_URL=sqlite:///./buildsight.db
+```
 
-- C++ core: 18 tests passed.
-- C API DLL: 10 tests passed.
-- Python integration: 11 tests passed.
-- Full BuildSight suite: 356 tests passed.
-- Ruff: all checks passed.
+Mock mode avoids requiring paid LLM API calls for core development.
 
-Native build artifacts are excluded from Git through `.gitignore`.
+Do not commit `.env`, API keys, uploaded drawings, or confidential project
+data.
 
-## Native Geometry Benchmark
+### 3. Build the native C++ engine
 
-BuildSight benchmarks pure Python geometry reference functions against the native C++ geometry engine through Python `ctypes` integration.
+Install MSYS2 UCRT64 GCC/G++ and ensure the compiler is available at:
 
-Operations include point distance, segment length, rectangle area, and rectangle perimeter.
+```text
+C:\msys64\ucrt64\bin
+```
 
-The benchmark checks numerical equivalence, performs 1,000 warmup iterations, and uses `time.perf_counter_ns()` to measure repeated workloads. It reports median latency, throughput, minimum and maximum latency, the Python-to-native latency ratio, and environment metadata.
+Build the native library and run its native test executables:
 
-Run it with:
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\cpp\build.ps1
+```
+
+The build generates local artifacts under `cpp\build`, including
+`buildsight_geometry.dll`.
+
+### 4. Run the Python test suite
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+### 5. Run static checks
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m compileall -q src tests
+```
+
+### 6. Start the API
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn buildsight.api.app:create_app --factory --reload
+```
+
+Open the interactive API documentation at:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+## Native geometry benchmarks
+
+The repository includes geometry, batch geometry, spatial geometry, and
+spatial-index benchmark modules under `benchmarks/`.
+
+For example:
 
 ```powershell
 .\.venv\Scripts\python.exe -m benchmarks.geometry_benchmark
 ```
 
-Customize iterations and repeats with `--iterations 100000 --repeats 7`.
-
-For small scalar operations, Python-to-C++ boundary and data-conversion overhead can exceed the computation time. This does not establish that C++ is generally slower; batch-oriented native operations may amortize this overhead.
-
-The generated JSON report is stored locally at `reports/benchmarks/geometry-benchmark.json` and excluded from Git.
-
-Run benchmark tests with `.\.venv\Scripts\python.exe -m pytest tests/unit/test_geometry_benchmark.py -q`.
-
-## Batch Geometry Operations
-
-The native geometry engine provides four batch operations: distance_batch, segment_length_batch, rectangle_area_batch, and rectangle_perimeter_batch. The C++ core validates all inputs before writing results. Empty Python batches return empty lists.
-
-### Batch Benchmark
-
-Run with: .\.venv\Scripts\python.exe -m benchmarks.geometry_batch_benchmark
-
-The benchmark compares scalar and batch calls at sizes 1, 10, 100, 1,000, and 10,000. It checks numerical equivalence and measures complete Python wrapper calls, including conversion and allocation overhead.
-
-### Observed Performance
-
-In the latest development-machine run, batch speedups were approximately 1.35x at 10 items, 1.57x-1.62x at 100 items, and 1.47x-1.71x at 1,000 items. At 10,000 items, results were near parity (0.99x-1.21x). At one item, scalar calls were faster. Results depend on the environment and workload.
-
-The JSON report is saved to reports/benchmarks/geometry-batch-benchmark.json, which is excluded from Git. Run tests with: .\.venv\Scripts\python.exe -m pytest tests/unit/test_geometry_batch_benchmark.py -q
-
-## Spatial Geometry Operations
-
-The native C++20 geometry engine supports collection bounds, point-in-rectangle queries, rectangle intersection, and batch point containment through its C API and Python ctypes wrapper.
-
-Rectangle boundaries are inclusive for containment. Edge and corner contact count as rectangle intersections. Empty point batches return empty lists; empty collections are rejected by collection bounds.
-
-### Python API
-
-The functions `collection_bounds`, `point_in_rectangle`, `rectangles_intersect`, and `point_in_rectangle_batch` are exposed in `src/buildsight/native_geometry.py`.
-
-### Spatial Benchmark
-
-Run the benchmark from the project root:
+```powershell
+.\.venv\Scripts\python.exe -m benchmarks.geometry_batch_benchmark
+```
 
 ```powershell
 .\.venv\Scripts\python.exe -m benchmarks.geometry_spatial_benchmark
 ```
 
-The benchmark validates collection bounds and rectangle intersections against reference calculations, and compares scalar with batch point containment.
+Benchmark measurements depend on hardware, compiler, workload, and runtime
+conditions. They should not be interpreted as universal performance guarantees.
 
-### Observed Spatial Performance
+## Engineering principles
 
-| Points | Batch speedup |
-|---:|---:|
-| 1 | 0.60x |
-| 10 | 2.54x |
-| 100 | 3.42x |
-| 1,000 | 3.49x |
-| 10,000 | 2.74x |
+- Deterministic geometry and spatial calculations.
+- Explicit input validation and bounded data models.
+- Reproducible, testable state transitions.
+- Auditable provenance for digital twin operations.
+- Evidence integrity verification.
+- Human review for uncertain or restricted decisions.
+- Mock LLM mode for core development.
+- No implicit invention of missing estimation assumptions.
+- Regression testing for critical workflows.
 
-These are development-machine measurements, not universal guarantees. Scalar execution was faster for one point; larger workloads benefited from batching.
+## Project status
 
-The JSON report is stored at `reports/benchmarks/geometry-spatial-benchmark.json` and excluded from Git.
+BuildSight has progressed beyond its initial repository setup into an
+integrated engineering portfolio project covering drawing workflows,
+geometry, estimation, digital twin state management, recovery and
+compensation, evidence governance, and API integration.
 
-Run the benchmark tests:
+The repository includes automated Python tests and native C++ tests. The
+latest recorded baseline on December 23, 2026, was 1,630 passing Python tests.
+A GitHub Actions workflow is configured to build the native geometry engine and run lint, compilation, and Python test checks on pushes and pull requests.
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest tests/unit/test_geometry_spatial_benchmark.py -q
-```
+This is a portfolio engineering project. The presence of automated tests and
+validation workflows does not, by itself, constitute certification for
+production deployment or construction engineering use.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for vulnerability reporting guidance.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local validation and contribution
+expectations.
