@@ -69,6 +69,14 @@ The FastAPI application currently registers routes for:
 
 Application construction is provided through `buildsight.api.app.create_app`.
 
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Local Demo Guide](docs/DEMO_GUIDE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+
 ## Architecture
 
 ```text
