@@ -43,6 +43,14 @@ from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
 )
+from buildsight.digital_twin.evidence_enforcement_analytics import (
+    DigitalTwinEvidenceDecisionCount,
+    DigitalTwinEvidenceEnforcementAnalyticsQuery,
+    DigitalTwinEvidenceEnforcementAnalyticsReport,
+    DigitalTwinEvidenceIssueCount,
+    DigitalTwinEvidenceReasonCount,
+    analyze_digital_twin_evidence_enforcement,
+)
 from buildsight.digital_twin.evidence_export import (
     EVIDENCE_SCHEMA_VERSION,
     DigitalTwinAuditEvidenceManifest,
@@ -242,4 +250,14 @@ __all__ += [
     "EvidenceEnforcementDecision",
     "EvidenceEnforcementReasonCode",
     "enforce_digital_twin_evidence_integrity",
+]
+
+
+__all__ += [
+    "DigitalTwinEvidenceDecisionCount",
+    "DigitalTwinEvidenceEnforcementAnalyticsQuery",
+    "DigitalTwinEvidenceEnforcementAnalyticsReport",
+    "DigitalTwinEvidenceIssueCount",
+    "DigitalTwinEvidenceReasonCount",
+    "analyze_digital_twin_evidence_enforcement",
 ]
