@@ -43,6 +43,13 @@ from buildsight.digital_twin.element_placement import (
     BuildingElementPlacement,
     place_building_element,
 )
+from buildsight.digital_twin.evidence_export import (
+    EVIDENCE_SCHEMA_VERSION,
+    DigitalTwinAuditEvidenceManifest,
+    DigitalTwinAuditEvidencePackage,
+    export_digital_twin_audit_evidence,
+    verify_digital_twin_audit_evidence,
+)
 from buildsight.digital_twin.lifecycle_audit import (
     append_compensation_audit_event,
     append_merge_audit_event,
@@ -114,6 +121,11 @@ from buildsight.digital_twin.wall_bim import (
 )
 
 __all__ = [
+    "verify_digital_twin_audit_evidence",
+    "export_digital_twin_audit_evidence",
+    "DigitalTwinAuditEvidencePackage",
+    "DigitalTwinAuditEvidenceManifest",
+    "EVIDENCE_SCHEMA_VERSION",
     "query_digital_twin_audit_events",
     "generate_digital_twin_audit_compliance_report",
     "DigitalTwinAuditQuery",
