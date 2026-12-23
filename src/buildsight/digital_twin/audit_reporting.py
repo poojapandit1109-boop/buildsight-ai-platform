@@ -12,7 +12,7 @@ from buildsight.digital_twin.audit_chain import (
     verify_digital_twin_audit_chain,
 )
 
-AuditEventType = Literal["merge", "recovery", "compensation"]
+AuditEventType = Literal["merge", "recovery", "compensation", "evidence_enforcement"]
 
 ALL_AUDIT_EVENT_TYPES: tuple[AuditEventType, ...] = (
     "merge",
@@ -72,6 +72,7 @@ class DigitalTwinAuditComplianceReport(BaseModel):
     merge_event_count: int = Field(ge=0)
     recovery_event_count: int = Field(ge=0)
     compensation_event_count: int = Field(ge=0)
+    enforcement_event_count: int = Field(default=0, ge=0)
     first_sequence_number: int | None = None
     last_sequence_number: int | None = None
     snapshot_ids: tuple[UUID, ...] = ()
@@ -86,7 +87,10 @@ class DigitalTwinAuditComplianceReport(BaseModel):
             raise ValueError("Report timestamp must be timezone-aware.")
 
         if self.event_count != (
-            self.merge_event_count + self.recovery_event_count + self.compensation_event_count
+            self.merge_event_count
+            + self.recovery_event_count
+            + self.compensation_event_count
+            + self.enforcement_event_count
         ):
             raise ValueError("Event counts do not match the total event count.")
 
@@ -211,6 +215,7 @@ def generate_digital_twin_audit_compliance_report(
         merge_event_count=sum(event.event_type == "merge" for event in events),
         recovery_event_count=sum(event.event_type == "recovery" for event in events),
         compensation_event_count=sum(event.event_type == "compensation" for event in events),
+        enforcement_event_count=sum(event.event_type == "evidence_enforcement" for event in events),
         first_sequence_number=events[0].sequence_number if events else None,
         last_sequence_number=events[-1].sequence_number if events else None,
         snapshot_ids=tuple(dict.fromkeys(event.snapshot_id for event in events)),

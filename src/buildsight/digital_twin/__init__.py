@@ -56,6 +56,7 @@ from buildsight.digital_twin.evidence_import import (
 )
 from buildsight.digital_twin.lifecycle_audit import (
     append_compensation_audit_event,
+    append_evidence_enforcement_audit_event,
     append_merge_audit_event,
     append_recovery_audit_event,
 )
@@ -145,6 +146,7 @@ __all__ = [
     "create_digital_twin_audit_event",
     "verify_digital_twin_audit_chain",
     "append_compensation_audit_event",
+    "append_evidence_enforcement_audit_event",
     "append_merge_audit_event",
     "append_recovery_audit_event",
     "DigitalTwinBranchMergeResult",
