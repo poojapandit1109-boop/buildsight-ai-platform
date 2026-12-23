@@ -208,6 +208,13 @@ __all__ = [
     "get_snapshot_lineage",
 ]
 
+from buildsight.digital_twin.evidence_enforcement import (
+    DigitalTwinEvidenceEnforcementPolicy,
+    DigitalTwinEvidenceEnforcementResult,
+    EvidenceEnforcementDecision,
+    EvidenceEnforcementReasonCode,
+    enforce_digital_twin_evidence_integrity,
+)
 from buildsight.digital_twin.evidence_integrity import (
     DigitalTwinEvidenceIntegrityIssue,
     DigitalTwinEvidenceIntegrityReport,
@@ -224,4 +231,13 @@ __all__ += [
     "EvidenceIntegrityStatus",
     "validate_digital_twin_evidence_integrity",
     "validate_serialized_digital_twin_evidence_integrity",
+]
+
+
+__all__ += [
+    "DigitalTwinEvidenceEnforcementPolicy",
+    "DigitalTwinEvidenceEnforcementResult",
+    "EvidenceEnforcementDecision",
+    "EvidenceEnforcementReasonCode",
+    "enforce_digital_twin_evidence_integrity",
 ]
