@@ -207,3 +207,21 @@ __all__ = [
     "get_snapshot",
     "get_snapshot_lineage",
 ]
+
+from buildsight.digital_twin.evidence_integrity import (
+    DigitalTwinEvidenceIntegrityIssue,
+    DigitalTwinEvidenceIntegrityReport,
+    EvidenceIntegrityFailureCode,
+    EvidenceIntegrityStatus,
+    validate_digital_twin_evidence_integrity,
+    validate_serialized_digital_twin_evidence_integrity,
+)
+
+__all__ += [
+    "DigitalTwinEvidenceIntegrityIssue",
+    "DigitalTwinEvidenceIntegrityReport",
+    "EvidenceIntegrityFailureCode",
+    "EvidenceIntegrityStatus",
+    "validate_digital_twin_evidence_integrity",
+    "validate_serialized_digital_twin_evidence_integrity",
+]
