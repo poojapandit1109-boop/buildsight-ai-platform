@@ -1,6 +1,11 @@
 from uuid import uuid4
 
 import pytest
+
+from buildsight.digital_twin.building_spatial_validation import (
+    BuildingSpatialBounds,
+    validate_building_spatial,
+)
 from buildsight.digital_twin.navigation import (
     get_child_snapshots,
     get_latest_snapshot,
@@ -9,11 +14,6 @@ from buildsight.digital_twin.navigation import (
     get_root_snapshot,
     get_snapshot,
     get_snapshot_lineage,
-)
-
-from buildsight.digital_twin.building_spatial_validation import (
-    BuildingSpatialBounds,
-    validate_building_spatial,
 )
 from buildsight.digital_twin.snapshot import create_digital_twin_snapshot
 from buildsight.digital_twin.version_history import (
