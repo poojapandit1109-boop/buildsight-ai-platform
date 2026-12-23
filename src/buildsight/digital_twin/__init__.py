@@ -278,3 +278,20 @@ __all__ += [
     "export_digital_twin_evidence_enforcement_analytics",
     "verify_digital_twin_evidence_enforcement_analytics_export",
 ]
+
+# DAY 76: EVIDENCE ENFORCEMENT DASHBOARD
+from buildsight.digital_twin.evidence_enforcement_dashboard import (  # noqa: E402
+    DigitalTwinEvidenceDashboardDecisionMetric,
+    DigitalTwinEvidenceDashboardIssueMetric,
+    DigitalTwinEvidenceDashboardReasonMetric,
+    DigitalTwinEvidenceEnforcementDashboard,
+    build_digital_twin_evidence_enforcement_dashboard,
+)
+
+__all__ += [
+    "DigitalTwinEvidenceDashboardDecisionMetric",
+    "DigitalTwinEvidenceDashboardIssueMetric",
+    "DigitalTwinEvidenceDashboardReasonMetric",
+    "DigitalTwinEvidenceEnforcementDashboard",
+    "build_digital_twin_evidence_enforcement_dashboard",
+]
