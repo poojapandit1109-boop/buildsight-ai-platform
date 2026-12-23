@@ -50,6 +50,10 @@ from buildsight.digital_twin.evidence_export import (
     export_digital_twin_audit_evidence,
     verify_digital_twin_audit_evidence,
 )
+from buildsight.digital_twin.evidence_import import (
+    DigitalTwinAuditEvidenceImportResult,
+    import_digital_twin_audit_evidence,
+)
 from buildsight.digital_twin.lifecycle_audit import (
     append_compensation_audit_event,
     append_merge_audit_event,
@@ -122,6 +126,8 @@ from buildsight.digital_twin.wall_bim import (
 
 __all__ = [
     "verify_digital_twin_audit_evidence",
+    "import_digital_twin_audit_evidence",
+    "DigitalTwinAuditEvidenceImportResult",
     "export_digital_twin_audit_evidence",
     "DigitalTwinAuditEvidencePackage",
     "DigitalTwinAuditEvidenceManifest",
