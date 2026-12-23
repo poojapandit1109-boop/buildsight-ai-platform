@@ -261,3 +261,20 @@ __all__ += [
     "DigitalTwinEvidenceReasonCount",
     "analyze_digital_twin_evidence_enforcement",
 ]
+
+# DAY 75: EVIDENCE ENFORCEMENT ANALYTICS EXPORT
+from buildsight.digital_twin.evidence_enforcement_analytics_export import (  # noqa: E402
+    ANALYTICS_EXPORT_SCHEMA_VERSION,
+    DigitalTwinEvidenceEnforcementAnalyticsExportManifest,
+    DigitalTwinEvidenceEnforcementAnalyticsExportPackage,
+    export_digital_twin_evidence_enforcement_analytics,
+    verify_digital_twin_evidence_enforcement_analytics_export,
+)
+
+__all__ += [
+    "ANALYTICS_EXPORT_SCHEMA_VERSION",
+    "DigitalTwinEvidenceEnforcementAnalyticsExportManifest",
+    "DigitalTwinEvidenceEnforcementAnalyticsExportPackage",
+    "export_digital_twin_evidence_enforcement_analytics",
+    "verify_digital_twin_evidence_enforcement_analytics_export",
+]
